@@ -2,72 +2,104 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Actions,
-  AddressSuggest,
   Button,
   Choice,
   Field,
   Note,
   Question,
   ReasonList,
-  ReviewList,
-  SelectField,
   useSubHeading,
 } from '../components';
-import { RACE_OPTIONS } from '../data/demographics';
-import { HEALTH_QUESTION_KEYS } from '../data/healthQuestions';
-import { useI18n } from '../i18n';
-import { useServices } from '../services';
+import { ETHNICITY_OPTIONS, RACE_OPTIONS } from '../data/demographics';
+import type { HealthQuestion } from '../data/healthQuestions';
+import { useI18n, type StringKey } from '../i18n';
 import {
-  isEmail,
+  addressRequired,
+  fieldRules,
+  healthFlagged,
+  healthQuestions,
+  healthUnanswered,
   isFilled,
   isUsPhone,
-  knownPhone,
   patientCallName,
-  reminderTargets,
+  reminderPhone,
+  remindersValid,
   useSignup,
 } from '../state';
-import type { AddressSuggestion, EnteredAddress, Extras, HealthAnswer } from '../types';
+import type { Extras, HealthAnswer, ReminderChoice } from '../types';
 import { focusSoon } from './focusSoon';
+import { firstAddressGap } from './addressIds';
+import { HomeAddress } from './HomeAddress';
 import { SectionActions } from './SectionActions';
 import { ShellActionsContext } from './shellActions';
 import { useValidation } from './useValidation';
 
-const TOTAL = HEALTH_QUESTION_KEYS.length;
-const MIN_QUERY = 3;
 const IDS = {
   phone: 'extras-phone',
-  reminderEmail: 'extras-reminder-email',
-  reminderPhone: 'extras-reminder-phone',
+  reminder: 'extras-reminder-error',
 } as const;
 const HEALTH_HEAD = 'extras-health';
-const ADDRESS_SEARCH = 'extras-address-search';
-const ADDRESS_STREET = 'extras-address-street';
-const ADDRESS_CHANGE = 'extras-address-change';
 
-const EMPTY_ADDRESS: EnteredAddress = { kind: 'entered', street: '', unit: '', city: '', state: '', zip: '' };
+const REMINDERS: readonly { value: ReminderChoice; label: StringKey }[] = [
+  { value: 'email', label: 'extras.reminder.email' },
+  { value: 'text', label: 'extras.reminder.text' },
+  { value: 'both', label: 'extras.reminder.both' },
+  { value: 'none', label: 'extras.reminder.none' },
+];
 
-function oneLine(address: EnteredAddress): string {
-  const street = [address.street, address.unit].map((part) => part.trim()).filter(Boolean).join(' ');
-  const region = [address.state, address.zip].map((part) => part.trim()).filter(Boolean).join(' ');
-  return [street, address.city.trim(), region].filter(Boolean).join(', ');
+/** The wording of a question for this patient: to the patient, about them, or to the parent. */
+function questionKey(question: HealthQuestion, adultOther: boolean): StringKey {
+  return (adultOther && question.text.startsWith('health.adult.') ? `${question.text}.other` : question.text) as StringKey;
 }
 
 // --- Health questions: their own view ---------------------------------------
 
+/**
+ * Health questions (Hailey review, Dec 2026): every question starts blank and must be
+ * answered. Only the questions for the vaccines picked are asked, from the child list under
+ * 18. A "Yes" to an allergy or a past reaction opens a box for more detail.
+ */
 function HealthQuestions({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const { state, dispatch } = useSignup();
   const shell = useContext(ShellActionsContext);
   const heading = useRef<HTMLHeadingElement>(null);
   const Heading = useSubHeading();
+  const saved = state.draft.extras.health;
   // Edited here and written to the draft only on "Save answers", so leaving discards changes.
-  const [answers, setAnswers] = useState<HealthAnswer[]>(() => [...state.draft.extras.health.answers]);
+  const [answers, setAnswers] = useState<Partial<Record<string, HealthAnswer>>>(() => ({ ...saved.answers }));
+  const [allergy, setAllergy] = useState(saved.allergy);
+  const [reaction, setReaction] = useState(saved.reaction);
+  // Saved before, but questions were added since (other vaccines picked): mark the new ones at once.
+  const [tried, setTried] = useState(() => healthUnanswered(state) > 0);
   const self = state.draft.forWhom === 'self';
   const name = patientCallName(state.draft);
+  const { age } = fieldRules(state);
+  const child = age !== null && age < 18;
+  const questions = healthQuestions(state);
+  const pharmacy = state.clinic?.pharmacy.name ?? '';
 
   useEffect(() => {
     heading.current?.focus();
   }, []);
+
+  const save = () => {
+    setTried(true);
+    const missing = questions.find((question) => answers[question.id] === undefined);
+    if (missing) {
+      document.getElementById(`question-${missing.id}`)?.querySelector('button')?.focus();
+      return;
+    }
+    // Only the answers to the questions asked are kept.
+    const kept = Object.fromEntries(questions.map((question) => [question.id, answers[question.id]]));
+    const askedAllergy = questions.some((question) => question.followUp === 'allergy' && kept[question.id] === 'yes');
+    const askedReaction = questions.some((question) => question.followUp === 'reaction' && kept[question.id] === 'yes');
+    dispatch({
+      type: 'extras/saveHealth',
+      health: { answers: kept, allergy: askedAllergy ? allergy : '', reaction: askedReaction ? reaction : '' },
+    });
+    onClose();
+  };
 
   return (
     <>
@@ -76,197 +108,51 @@ function HealthQuestions({ onClose }: { onClose: () => void }) {
           {t('extras.health.title')}
         </Heading>
       )}
-      <p className="oc-lead">
-        {self ? t('extras.health.lead.self', { total: TOTAL }) : t('extras.health.lead', { total: TOTAL, name })}
+      <p className="oc-lead">{t('extras.health.lead')}</p>
+      <p className="oc-small">
+        {child || !self ? t('extras.health.reassure.child', { name }) : t('extras.health.reassure')}
       </p>
-      {HEALTH_QUESTION_KEYS.map((key, index) => (
-        <Question
-          key={key}
-          number={index + 1}
-          text={t(key)}
-          value={answers[index] ?? 'no'}
-          onChange={(answer) =>
-            setAnswers((current) => current.map((item, at) => (at === index ? answer : item)))
-          }
-        />
-      ))}
+      <p className="oc-small">{t('extras.health.privacy', { pharmacy })}</p>
+      {questions.map((question, index) => {
+        const answer = answers[question.id];
+        return (
+          <div id={`question-${question.id}`} key={question.id}>
+            <Question
+              number={index + 1}
+              text={t(questionKey(question, !self && !child), { name })}
+              value={answer}
+              error={tried && answer === undefined ? t('error.healthUnanswered') : undefined}
+              onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))}
+            >
+              {question.followUp === 'allergy' && answer === 'yes' ? (
+                <Field
+                  label={t('extras.health.allergy')}
+                  autoComplete="off"
+                  value={allergy}
+                  onChange={(event) => setAllergy(event.target.value)}
+                />
+              ) : null}
+              {question.followUp === 'reaction' && answer === 'yes' ? (
+                <>
+                  <Field
+                    label={t('extras.health.reaction')}
+                    autoComplete="off"
+                    value={reaction}
+                    onChange={(event) => setReaction(event.target.value)}
+                  />
+                  <Note>{t('extras.health.reactionNote')}</Note>
+                </>
+              ) : null}
+            </Question>
+          </div>
+        );
+      })}
       <Actions>
         {shell?.onBack ? <Button onClick={onClose}>{t('common.back')}</Button> : null}
-        <Button
-          variant="primary"
-          grow
-          onClick={() => {
-            dispatch({ type: 'extras/saveHealth', answers });
-            onClose();
-          }}
-        >
+        <Button variant="primary" grow onClick={save}>
           {t('extras.health.save')}
         </Button>
       </Actions>
-    </>
-  );
-}
-
-// --- Home address ------------------------------------------------------------
-
-function HomeAddress() {
-  const { t } = useI18n();
-  const { state, dispatch, config } = useSignup();
-  const services = useServices();
-  const { address } = state.draft.extras;
-  const [query, setQuery] = useState('');
-  const [matches, setMatches] = useState<AddressSuggestion[]>([]);
-  // The text the last finished search was for, to say so when it found nothing.
-  const [searched, setSearched] = useState('');
-  const [byHand, setByHand] = useState(false);
-  const [replacing, setReplacing] = useState(false);
-
-  const setAddress = (next: EnteredAddress | null) =>
-    dispatch({ type: 'extras/update', patch: { address: next } });
-
-  // Suggestions from three characters on, shortly after the person stops typing.
-  const text = query.trim();
-  useEffect(() => {
-    if (text.length < MIN_QUERY) {
-      setMatches([]);
-      return;
-    }
-    let current = true;
-    const timer = setTimeout(() => {
-      void services.searchAddress(text).then((found) => {
-        if (current) {
-          setMatches(found);
-          setSearched(text);
-        }
-      });
-    }, config.lookupDelayMs);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [text, services, config.lookupDelayMs]);
-
-  const pharmacy = state.clinic?.pharmacy.name ?? '';
-
-  if (address && !replacing && !byHand) {
-    return (
-      <>
-        {address.kind === 'onFile' ? (
-          <Note>{t('extras.address.onFile', { pharmacy, address: address.masked })}</Note>
-        ) : (
-          <ReviewList rows={[{ id: 'address', label: t('extras.address.chosen'), value: oneLine(address) }]} />
-        )}
-        <Button
-          variant="link"
-          id={ADDRESS_CHANGE}
-          onClick={() => {
-            setQuery('');
-            setReplacing(true);
-            focusSoon(ADDRESS_SEARCH);
-          }}
-        >
-          {t('extras.address.change')}
-        </Button>
-      </>
-    );
-  }
-
-  if (byHand) {
-    const typed = address?.kind === 'entered' ? address : EMPTY_ADDRESS;
-    const update = (patch: Partial<EnteredAddress>) => {
-      const next = { ...typed, ...patch };
-      const empty = !Object.entries(next).some(([key, value]) => key !== 'kind' && isFilled(value));
-      setAddress(empty ? null : next);
-    };
-    return (
-      <>
-        <Field
-          id={ADDRESS_STREET}
-          label={t('extras.address.street')}
-          autoComplete="address-line1"
-          value={typed.street}
-          onChange={(event) => update({ street: event.target.value })}
-        />
-        <Field
-          label={t('extras.address.unit')}
-          optional
-          autoComplete="address-line2"
-          value={typed.unit}
-          onChange={(event) => update({ unit: event.target.value })}
-        />
-        <div className="oc-grid">
-          <Field
-            label={t('extras.address.city')}
-            autoComplete="address-level2"
-            value={typed.city}
-            onChange={(event) => update({ city: event.target.value })}
-          />
-          <Field
-            label={t('extras.address.state')}
-            autoComplete="address-level1"
-            maxLength={2}
-            value={typed.state}
-            onChange={(event) => update({ state: event.target.value.toUpperCase() })}
-          />
-          <Field
-            label={t('extras.address.zip')}
-            autoComplete="postal-code"
-            inputMode="numeric"
-            maxLength={5}
-            value={typed.zip}
-            onChange={(event) => update({ zip: event.target.value.replace(/\D/g, '') })}
-          />
-        </div>
-        <Button
-          variant="link"
-          onClick={() => {
-            setByHand(false);
-            focusSoon(address ? ADDRESS_CHANGE : ADDRESS_SEARCH);
-          }}
-        >
-          {t('extras.address.useSearch')}
-        </Button>
-      </>
-    );
-  }
-
-  return (
-    <>
-      <AddressSuggest
-        id={ADDRESS_SEARCH}
-        label={t('extras.address.search')}
-        value={query}
-        onChange={setQuery}
-        suggestions={matches.map((match) => ({
-          id: match.id,
-          main: match.street,
-          sub: `${match.city}, ${match.state} ${match.zip}`,
-        }))}
-        onSelect={(option) => {
-          const match = matches.find((item) => item.id === option.id);
-          if (!match) return;
-          setAddress({ kind: 'entered', street: match.street, unit: '', city: match.city, state: match.state, zip: match.zip });
-          setReplacing(false);
-          setQuery('');
-          setMatches([]);
-          focusSoon(ADDRESS_CHANGE);
-        }}
-      />
-      <div aria-live="polite">
-        {text.length >= MIN_QUERY && searched === text && matches.length === 0 ? (
-          <p className="oc-small">{t('extras.address.noMatch')}</p>
-        ) : null}
-      </div>
-      <Button
-        variant="link"
-        onClick={() => {
-          setByHand(true);
-          setReplacing(false);
-          focusSoon(ADDRESS_STREET);
-        }}
-      >
-        {t('extras.address.byHand')}
-      </Button>
     </>
   );
 }
@@ -276,25 +162,33 @@ function HomeAddress() {
 /** "Why we ask" for Save time at the clinic. */
 export function ExtrasWhy() {
   const { t } = useI18n();
+  const { state } = useSignup();
+  const self = state.draft.forWhom === 'self';
+  const name = patientCallName(state.draft) || t('patient.emailOwner.patientNoName');
   return (
     <ReasonList
-      draft
       items={[
         { field: t('extras.health.title'), reason: t('reason.extras.health') },
-        { field: t('patient.review.address'), reason: t('reason.extras.address') },
+        {
+          field: t('patient.review.address'),
+          reason: self ? t('reason.extras.address') : t('reason.extras.address.other', { name }),
+        },
         { field: t('extras.phone'), reason: t('reason.extras.phone') },
         { field: t('extras.reminders.title'), reason: t('reason.extras.reminders') },
-        { field: t('extras.race'), reason: t('reason.patient.race') },
+        {
+          field: t('race.label'),
+          reason: self ? t('reason.patient.race') : t('reason.patient.race.other', { name }),
+        },
       ]}
     />
   );
 }
 
 /**
- * Save time at the clinic (SPEC 5.6 and 10.1, item 16): optional, before signing. Everything
- * is on view, nothing folded: the health questions in a highlighted block that opens their
- * own view, then home address, phone number, reminders and race. "Continue to sign" and
- * "Skip for now" have the same size.
+ * Save time at the clinic (SPEC 5.6, 10.1 item 16, Hailey review Dec 2026). Everything is on
+ * view: the health questions in a highlighted block that opens their own view, then home
+ * address (required when insurance is billed), phone number, one reminder question, and
+ * race and ethnicity. "Continue to sign" and "Skip for now" have the same size.
  */
 export function ExtrasSection() {
   const { t } = useI18n();
@@ -302,28 +196,21 @@ export function ExtrasSection() {
   const shell = useContext(ShellActionsContext);
   const Heading = useSubHeading();
   const [search, setSearch] = useSearchParams();
+  const [tried, setTried] = useState(false);
 
   const { draft } = state;
   const { extras } = draft;
   const self = draft.forWhom === 'self';
   const name = patientCallName(draft);
+  const pharmacy = state.clinic?.pharmacy.name ?? '';
+  const facility = state.clinic?.facility ?? '';
+  const required = addressRequired(state);
+  const household = draft.household;
 
-  // What was given earlier is offered first; a different address or number can be typed.
-  const sameEmail = isEmail(draft.patient.email) ? draft.patient.email.trim() : '';
-  const samePhone = knownPhone(state);
-  const [pickedOtherEmail, setOtherEmail] = useState(false);
-  const [pickedOtherPhone, setOtherPhone] = useState(false);
-  // Something typed for the reminder always counts as "a different one".
-  const otherEmail = pickedOtherEmail || isFilled(extras.reminderEmail);
-  const otherPhone = pickedOtherPhone || isFilled(extras.reminderPhone);
-  const typeEmail = extras.remindByEmail && (otherEmail || !sameEmail);
-  const typePhone = extras.remindByText && (otherPhone || !samePhone);
-
-  const targets = reminderTargets(state);
+  const textChosen = extras.reminder === 'text' || extras.reminder === 'both';
   const errors = {
     phone: !isFilled(extras.phone) || isUsPhone(extras.phone) ? null : t('error.phone'),
-    reminderEmail: targets.email === null || isEmail(targets.email) ? null : t('error.email'),
-    reminderPhone: targets.phone === null || isUsPhone(targets.phone) ? null : t('error.phone'),
+    reminder: remindersValid(state) ? null : t('extras.reminder.noPhone'),
   };
   const validation = useValidation(errors);
 
@@ -341,12 +228,24 @@ export function ExtrasSection() {
   const update = (patch: Partial<Omit<Extras, 'health' | 'skipped'>>) =>
     dispatch({ type: 'extras/update', patch });
 
-  const notNo = extras.health.answers.filter((answer) => answer !== 'no').length;
+  const flagged = healthFlagged(state);
+  const unanswered = healthUnanswered(state);
   const healthStatus = !extras.health.saved
     ? t('extras.health.notStarted')
-    : notNo === 0
-      ? t('extras.health.savedNone', { total: TOTAL })
-      : t('extras.health.savedSome', { count: notNo, total: TOTAL });
+    : unanswered > 0
+      ? null
+      : flagged === 0
+      ? t('extras.health.savedNone')
+      : flagged === 1
+        ? t('extras.health.savedOne')
+        : t('extras.health.savedSome', { count: flagged });
+
+  const toggleRace = (id: string, checked: boolean) => {
+    // "Prefer not to say" stands alone.
+    if (id === 'prefer-not') return update({ race: checked ? ['prefer-not'] : [] });
+    const others = extras.race.filter((item) => item !== 'prefer-not' && item !== id);
+    return update({ race: checked ? [...others, id] : others });
+  };
 
   return (
     <>
@@ -354,22 +253,53 @@ export function ExtrasSection() {
 
       <div className="oc-card oc-card--tint">
         <Heading className="oc-h2">{t('extras.health.title')}</Heading>
-        <p className="oc-small">{t('extras.health.text')}</p>
-        <p className="oc-small">
-          <strong>{healthStatus}</strong>
-        </p>
-        <Button variant="link" id={HEALTH_HEAD} onClick={() => setSearch({ view: 'health' })}>
-          {extras.health.saved ? t('extras.health.change') : t('extras.health.open')}
+        <div className="oc-stack oc-stack--tight">
+          <p className="oc-small">{t('extras.health.text')}</p>
+          <p className="oc-small">{t('extras.health.privacy', { pharmacy })}</p>
+        </div>
+        {healthStatus ? (
+          <p className="oc-small">
+            <strong>{healthStatus}</strong>
+          </p>
+        ) : (
+          // Questions added after saving (other vaccines, or "I'm not sure") must stand out.
+          <Note warn>
+            {unanswered === 1 ? t('extras.health.newOne') : t('extras.health.newSome', { count: unanswered })}
+          </Note>
+        )}
+        <Button
+          variant={unanswered > 0 ? 'primary' : 'link'}
+          id={HEALTH_HEAD}
+          onClick={() => setSearch({ view: 'health' })}
+        >
+          {unanswered > 0
+            ? t('extras.health.answerNew')
+            : extras.health.saved
+              ? t('extras.health.change')
+              : t('extras.health.open')}
         </Button>
       </div>
 
-      <hr className="oc-divider" />
-      <Heading className="oc-h2">
-        {self ? t('extras.address.title.self') : t('extras.address.title', { name })}
-      </Heading>
-      <HomeAddress />
+      {/* Required when insurance is billed: then it is asked in Insurance, and this section
+          holds only optional details (Dec 2026 review). */}
+      {required ? null : (
+        <>
+          <hr className="oc-divider" />
+          <Heading className="oc-h2">
+            {self ? t('extras.address.title.self') : t('extras.address.title', { name })}
+            {' '}
+            <span className="oc-optional">{t('field.optional')}</span>
+          </Heading>
+          <HomeAddress showErrors={tried} required={false} />
+        </>
+      )}
 
       <hr className="oc-divider" />
+      {household && isFilled(household.phone) && !isFilled(extras.phone) ? (
+        <Button variant="link" onClick={() => update({ phone: household.phone })}>
+          {t('household.samePhone', { name: household.name })}
+        </Button>
+      ) : null}
       <Field
         id={IDS.phone}
         label={t('extras.phone')}
@@ -385,118 +315,80 @@ export function ExtrasSection() {
       />
 
       <hr className="oc-divider" />
-      <Heading className="oc-h2">{t('extras.reminders.title')}</Heading>
-      <p className="oc-small">{t('extras.reminders.text')}</p>
-
-      <Choice
-        kind="checkbox"
-        title={t('extras.reminders.byEmail')}
-        checked={extras.remindByEmail}
-        onChange={(remindByEmail) => update({ remindByEmail })}
-      />
-      {extras.remindByEmail && sameEmail ? (
-        <fieldset className="oc-fieldset">
-          <legend className="oc-sr">{t('extras.reminders.emailTo')}</legend>
-          <Choice
-            kind="radio"
-            name="reminder-email"
-            title={sameEmail}
-            sub={t('extras.reminders.sameEmail')}
-            checked={!otherEmail}
-            onChange={() => {
-              setOtherEmail(false);
-              update({ reminderEmail: '' });
-            }}
-          />
-          <Choice
-            kind="radio"
-            name="reminder-email"
-            title={t('extras.reminders.otherEmail')}
-            checked={otherEmail}
-            onChange={() => {
-              setOtherEmail(true);
-              focusSoon(IDS.reminderEmail);
-            }}
-          />
-        </fieldset>
+      <fieldset className="oc-fieldset">
+        <legend className="oc-label">{t('extras.reminders.legend')}</legend>
+        <div className="oc-choices">
+          {REMINDERS.map((option) => (
+            <Choice
+              key={option.value}
+              kind="radio"
+              name="reminder"
+              title={t(option.label)}
+              checked={extras.reminder === option.value}
+              onChange={() => update({ reminder: option.value })}
+            />
+          ))}
+        </div>
+      </fieldset>
+      {extras.reminder === 'email' || extras.reminder === 'both' ? (
+        <p className="oc-small">{t('extras.reminder.emailTo', { email: draft.patient.email.trim() })}</p>
       ) : null}
-      {typeEmail ? (
-        <Field
-          id={IDS.reminderEmail}
-          label={t('extras.reminders.email')}
-          type="email"
-          autoComplete="email"
-          inputMode="email"
-          value={extras.reminderEmail}
-          error={validation.shown('reminderEmail')}
-          onChange={(event) => update({ reminderEmail: event.target.value })}
-          onBlur={() => validation.touch('reminderEmail')}
-        />
+      {textChosen ? (
+        <p className="oc-small">
+          {t('extras.reminder.textConsent', { pharmacy, facility, phone: reminderPhone(state) || t('extras.phone') })}
+        </p>
       ) : null}
-
-      <Choice
-        kind="checkbox"
-        title={t('extras.reminders.byText')}
-        checked={extras.remindByText}
-        onChange={(remindByText) => update({ remindByText })}
-      />
-      {extras.remindByText && samePhone ? (
-        <fieldset className="oc-fieldset">
-          <legend className="oc-sr">{t('extras.reminders.textTo')}</legend>
-          <Choice
-            kind="radio"
-            name="reminder-phone"
-            title={samePhone}
-            sub={t('extras.reminders.samePhone')}
-            checked={!otherPhone}
-            onChange={() => {
-              setOtherPhone(false);
-              update({ reminderPhone: '' });
-            }}
-          />
-          <Choice
-            kind="radio"
-            name="reminder-phone"
-            title={t('extras.reminders.otherPhone')}
-            checked={otherPhone}
-            onChange={() => {
-              setOtherPhone(true);
-              focusSoon(IDS.reminderPhone);
-            }}
-          />
-        </fieldset>
+      {validation.shown('reminder') ? (
+        <Note error id={IDS.reminder}>
+          {errors.reminder}
+        </Note>
       ) : null}
-      {typePhone ? (
-        <Field
-          id={IDS.reminderPhone}
-          label={t('extras.reminders.phone')}
-          type="tel"
-          autoComplete="tel"
-          inputMode="tel"
-          value={extras.reminderPhone}
-          error={validation.shown('reminderPhone')}
-          onChange={(event) => update({ reminderPhone: event.target.value })}
-          onBlur={() => validation.touch('reminderPhone')}
-        />
-      ) : null}
-      <Note>{t('extras.reminders.note')}</Note>
 
       <hr className="oc-divider" />
-      <SelectField
-        label={t('extras.race')}
-        optional
-        value={extras.race ?? ''}
-        onChange={(event) => update({ race: event.target.value || null })}
-      >
-        <option value="">{t('extras.more.choose')}</option>
+      <fieldset className="oc-fieldset">
+        <legend className="oc-label">{t('extras.race')}</legend>
+        <span className="oc-hint">{self ? t('reason.patient.race') : t('reason.patient.race.other', { name })}</span>
         {RACE_OPTIONS.map((option) => (
-          <option key={option.id} value={option.id}>
-            {t(option.label)}
-          </option>
+          <Choice
+            key={option.id}
+            kind="checkbox"
+            title={t(option.label)}
+            checked={extras.race.includes(option.id)}
+            onChange={(checked) => toggleRace(option.id, checked)}
+          />
         ))}
-      </SelectField>
+      </fieldset>
+      <fieldset className="oc-fieldset">
+        <legend className="oc-label">
+          {self ? t('extras.ethnicity') : t('extras.ethnicity.other', { name })}
+        </legend>
+        {ETHNICITY_OPTIONS.map((option) => (
+          <Choice
+            key={option.id}
+            kind="radio"
+            name="ethnicity"
+            title={t(option.label)}
+            checked={extras.ethnicity === option.id}
+            onChange={() => update({ ethnicity: option.id })}
+          />
+        ))}
+      </fieldset>
 
-      <SectionActions label={t('extras.continue')} beforeContinue={() => validation.validate(IDS)} />
+      <SectionActions
+        label={t('extras.continue')}
+        beforeContinue={() => {
+          setTried(true);
+          if (!validation.validate({ phone: IDS.phone, reminder: IDS.phone })) return false;
+          // A required address belongs to Insurance; here a typed one only has to be complete.
+          const typed = !required && extras.address?.kind === 'entered' ? extras.address : null;
+          const gap = typed ? firstAddressGap(typed) : null;
+          if (gap) {
+            focusSoon(gap);
+            return false;
+          }
+          return true;
+        }}
+      />
       {shell ? (
         <Button
           onClick={() => {

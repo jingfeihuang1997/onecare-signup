@@ -1,3 +1,4 @@
+import { described } from '../test/described';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SEED_MARIA, SEED_NEW_PATIENT } from '../data/seed';
@@ -20,6 +21,9 @@ import {
 
 // Start, Patient and Your details (SPEC 5.1, 5.2, 5.5), driven through both options.
 
+/** The example under the date of birth legend, read before any error. */
+const DOB_HINT = 'For example: March, 5, 1950';
+
 describe.each([
   { option: '/a' as const, other: 'Someone else' as const, self: 'Myself' as const, helper: '/a/signup/helper', vaccines: '/a/signup/vaccines' },
   { option: '/b' as const, other: "Someone I'm helping" as const, self: 'Me' as const, helper: '/b/helper', vaccines: '/b/vaccines' },
@@ -34,14 +38,12 @@ describe.each([
     expect(main().getByText(/^Check that it is still right/)).toHaveFocus();
     // Sex and the confirmation email are still asked for: the record does not replace them.
     await press('Yes, this is right');
-    expect(main().getByLabelText('Sex')).toHaveAccessibleDescription(
-      'Choose one. "Prefer not to say" is one of the choices.',
-    );
+    expect(main().getByLabelText(/^Sex/)).toHaveAccessibleDescription(described('Please select an option. You may select "Prefer not to say."'));
     expect(main().getByLabelText('Email for the confirmation')).toHaveAccessibleDescription(
-      /Enter the full email address/,
+      /Please enter a complete email address/,
     );
-    expect(main().getByLabelText('Sex')).toHaveFocus();
-    await userEvent.selectOptions(main().getByLabelText('Sex'), 'Female');
+    expect(main().getByLabelText(/^Sex/)).toHaveFocus();
+    await userEvent.selectOptions(main().getByLabelText(/^Sex/), 'Female');
     await userEvent.type(main().getByLabelText('Email for the confirmation'), 'ana.lopez@example.com');
     const rows = main().getByText('Home address').closest('.oc-review');
     expect(rows).toHaveTextContent('NameMaria Lopez');
@@ -96,10 +98,12 @@ describe.each([
 
   it('signing up yourself: the wording says "you", and there is no helper step', async () => {
     await start(option, self);
-    expect(main().getByLabelText('Preferred name (optional)')).toHaveAttribute(
-      'placeholder',
-      'What should we call you?',
+    // The example is under the label, not inside the box (Dec 4 review).
+    expect(main().getByLabelText('Preferred name (optional)')).not.toHaveAttribute('placeholder');
+    expect(main().getByLabelText('Preferred name (optional)')).toHaveAccessibleDescription(
+      'What should we call you? For example, "Bill" for William.',
     );
+    expect(main().getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription('For example: March, 5, 1950');
     await typePatient(SEED_NEW_PATIENT);
     expect(
       await main().findByText("We don't have you on file yet. That's fine, we'll add you."),
@@ -110,7 +114,7 @@ describe.each([
 
   it('asks for sex and a confirmation email, and whose email it is', async () => {
     await start(option, self);
-    const sex = main().getByLabelText('Sex');
+    const sex = main().getByLabelText(/^Sex/);
     expect(within(sex).getAllByRole('option').map((item) => item.textContent)).toEqual([
       'Choose one',
       'Female',
@@ -122,11 +126,7 @@ describe.each([
     expect(owner).toHaveDisplayValue('Mine');
     expect(within(owner).getAllByRole('option').map((item) => item.textContent)).toEqual([
       'Mine',
-      'Daughter or son',
-      'Spouse or partner',
-      'Parent',
-      'Legal guardian or representative',
-      'Other',
+      "Someone else's",
     ]);
 
     // Without sex and an email the section does not move on.
@@ -134,12 +134,12 @@ describe.each([
     await main().findByText(/on file yet/);
     await press('Continue');
     const email = main().getByLabelText('Email for the confirmation');
-    expect(email).toHaveAccessibleDescription(/Enter the full email address, like name@example.com\./);
-    expect(sex).toHaveAccessibleDescription('Choose one. "Prefer not to say" is one of the choices.');
+    expect(email).toHaveAccessibleDescription(/Please enter a complete email address, for example name@example.com\./);
+    expect(sex).toHaveAccessibleDescription(described('Please select an option. You may select "Prefer not to say."'));
     expect(sex).toHaveFocus();
     await userEvent.selectOptions(sex, 'Prefer not to say');
     await userEvent.type(email, 'guardian@example.com');
-    await userEvent.selectOptions(owner, 'Legal guardian or representative');
+    await userEvent.selectOptions(owner, "Someone else's");
     await press('Continue');
     await atPath(vaccines);
   });
@@ -152,12 +152,7 @@ describe.each([
     expect(within(owner).getAllByRole('option').map((item) => item.textContent)).toEqual([
       'Mine',
       "Daniel's",
-      // The same list as "Your relationship to Daniel" on the next step.
-      'Daughter or son',
-      'Spouse or partner',
-      'Parent',
-      'Legal guardian or representative',
-      'Other',
+      "Someone else's",
     ]);
   });
 
@@ -175,7 +170,7 @@ describe.each([
     await start(option, self);
     await typePatient({ firstName: 'Leo', lastName: 'Brooks', dob: { month: '06', day: '01', year: '2015' } });
     expect(
-      await main().findByText(/You are under 18, so an adult needs to sign up for you/),
+      await main().findByText(/You are under 18, so a parent or legal guardian needs to complete this sign-up/),
     ).toBeInTheDocument();
     await main().findByText(/on file yet/);
     await press('Continue');
@@ -207,7 +202,7 @@ describe('Patient: date of birth and validation', () => {
     await userEvent.type(main().getByLabelText('Day'), '301990');
     await userEvent.tab();
     const group = main().getByRole('group', { name: 'Date of birth' });
-    expect(group).toHaveAccessibleDescription('Enter a real date, like 04 12 1954.');
+    expect(group).toHaveAccessibleDescription(described('Please check the date. For example, February 14, 1954 is 02 14 1954.', DOB_HINT));
     expect(within(group).getByLabelText('Month')).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -216,9 +211,7 @@ describe('Patient: date of birth and validation', () => {
     await userEvent.selectOptions(main().getByLabelText('Month'), 'January');
     await userEvent.type(main().getByLabelText('Day'), '012099');
     await userEvent.tab();
-    expect(main().getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription(
-      'The date of birth cannot be in the future.',
-    );
+    expect(main().getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription(described('The date of birth cannot be in the future. Please check the year.', DOB_HINT));
   });
 
   it('shows no error while a field has not been left yet', async () => {
@@ -232,7 +225,7 @@ describe('Patient: date of birth and validation', () => {
     await start('/a', 'Someone else');
     await userEvent.click(main().getByLabelText('First name'));
     await userEvent.tab();
-    expect(main().getByLabelText('First name')).toHaveAccessibleDescription('Enter the first name.');
+    expect(main().getByLabelText('First name')).toHaveAccessibleDescription(described('Please enter the first name as shown on the insurance card.'));
     expect(main().queryByText('Enter the last name.')).not.toBeInTheDocument();
   });
 
@@ -240,10 +233,8 @@ describe('Patient: date of birth and validation', () => {
     await start('/a', 'Someone else');
     await userEvent.type(main().getByLabelText('First name'), 'Maria');
     await press('Continue');
-    expect(main().getByLabelText('Last name')).toHaveAccessibleDescription('Enter the last name.');
-    expect(main().getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription(
-      'Enter the date of birth: month, day and year.',
-    );
+    expect(main().getByLabelText('Last name')).toHaveAccessibleDescription(described('Please enter the last name as shown on the insurance card.'));
+    expect(main().getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription(described('Please enter the month, day and year of birth.', DOB_HINT));
     expect(main().getByLabelText('Last name')).toHaveFocus();
     expect(path()).toBe('/a/signup/patient');
     expect(head('Patient').closest('.oc-panel')).not.toHaveClass('is-done');
@@ -288,13 +279,9 @@ describe('Your details', () => {
     expect(main().getByLabelText('Your first name')).toHaveValue('Ana');
     await press('Continue');
 
-    expect(main().getByLabelText('Your last name')).toHaveAccessibleDescription('Enter your last name.');
-    expect(main().getByLabelText('Your relationship to Daniel')).toHaveAccessibleDescription(
-      'Choose your relationship.',
-    );
-    expect(main().getByLabelText('Your mobile number')).toHaveAccessibleDescription(
-      'Enter a 10-digit phone number, like (313) 555-0142.',
-    );
+    expect(main().getByLabelText('Your last name')).toHaveAccessibleDescription(described('Please enter your last name.'));
+    expect(main().getByLabelText('Your relationship to Daniel')).toHaveAccessibleDescription(described('Please select your relationship to Daniel.'));
+    expect(main().getByLabelText('Your mobile number')).toHaveAccessibleDescription(described('Please enter a 10-digit phone number, for example (313) 555-0142.'));
     expect(main().getByLabelText('Your last name')).toHaveFocus();
     expect(path()).toBe('/a/signup/helper');
   });
@@ -308,9 +295,7 @@ describe('Your details', () => {
 
     await userEvent.selectOptions(main().getByLabelText('Your relationship to Daniel'), 'Other');
     await press('Continue');
-    expect(main().getByLabelText('Describe your relationship')).toHaveAccessibleDescription(
-      'Describe your relationship.',
-    );
+    expect(main().getByLabelText('Describe your relationship')).toHaveAccessibleDescription(described('Please describe your relationship to Daniel.'));
     await userEvent.type(main().getByLabelText('Describe your relationship'), 'Neighbor');
     await press('Continue');
     await atPath('/a/signup/vaccines');
@@ -343,7 +328,7 @@ describe('Start', () => {
     { option: '/b' as const, other: "Someone I'm helping" as const, helper: '/b/helper', vaccines: '/b/vaccines' },
   ])('$option: "Welcome back" continues the saved sign-up where it stopped', async ({ option, other, helper, vaccines }) => {
     const first = await start(option, other);
-    await passPatientFound();
+    await passPatientFound(true);
     await atPath(helper);
     await passHelper();
     await atPath(vaccines);
@@ -355,16 +340,16 @@ describe('Start', () => {
     const resume = screen.getByRole('button', { name: /^Continue Maria's sign-up/ });
     expect(resume).toHaveTextContent('You stopped at Vaccines');
     expect(
-      screen.getByText('Saved on this device from last time. Card numbers and signatures are never saved.'),
+      screen.getByText('Saved on this device from last time. Insurance numbers, health answers and signatures are never saved.'),
     ).toBeInTheDocument();
 
     await userEvent.click(resume);
     await atPath(vaccines);
   });
 
-  it('a returning helper does not retype their details', async () => {
+  it('a returning helper confirms who they are before their details are reused', async () => {
     const first = await start('/a', 'Someone else');
-    await passPatientFound();
+    await passPatientFound(true);
     await atPath('/a/signup/helper');
     await passHelper();
     await atPath('/a/signup/vaccines');
@@ -373,18 +358,52 @@ describe('Start', () => {
     await start('/a', 'Someone else', first.storage);
     await passPatientNotFound();
     await atPath('/a/signup/helper');
+    expect(main().getByRole('heading', { name: 'Are you still Ana Lopez?' })).toBeInTheDocument();
+    await press('Continue');
+    expect(main().getByText('Please confirm who is filling in this form.')).toBeInTheDocument();
+    await press('Yes, that is me');
     expect(main().getByLabelText('Your first name')).toHaveValue('Ana');
     expect(main().getByLabelText('Your mobile number')).toHaveValue('(313) 555-0142');
   });
 
+  it('"No, someone else" starts the helper details from empty', async () => {
+    const first = await start('/a', 'Someone else');
+    await passPatientFound(true);
+    await atPath('/a/signup/helper');
+    await passHelper();
+    await atPath('/a/signup/vaccines');
+    first.unmount();
+
+    await start('/a', 'Someone else', first.storage);
+    await passPatientNotFound();
+    await atPath('/a/signup/helper');
+    await press('No, someone else is filling this in');
+    expect(main().getByLabelText('Your first name')).toHaveValue('');
+  });
+
+  it('for a child, only a parent or legal guardian may fill in the form', async () => {
+    await start('/a', 'Someone else');
+    await passPatientNotFound({ firstName: 'Leo', lastName: 'Brooks', dob: { month: '06', day: '01', year: '2015' } });
+    await atPath('/a/signup/helper');
+    const relationship = main().getByLabelText('Your relationship to Leo');
+    expect(within(relationship).getAllByRole('option').map((item) => item.textContent)).toEqual([
+      'Choose one',
+      'Parent',
+      'Legal guardian',
+    ]);
+  });
+
   it('"Forget what is saved on this device" deletes it', async () => {
     const first = await start('/a', 'Someone else');
-    await typePatient(SEED_MARIA);
+    await typePatient(SEED_MARIA, true);
     first.unmount();
     expect(first.storage.getItem(STORAGE_KEY)).toContain('Maria');
 
     renderAt('/a', first.storage);
-    await userEvent.click(await screen.findByRole('button', { name: 'Forget what is saved on this device' }));
+    await screen.findByRole('heading', { name: 'Welcome back' });
+    // "Forget" is in the "Welcome back" card, and in the footer of every page.
+    expect(screen.getAllByRole('button', { name: 'Forget what is saved on this device' })).toHaveLength(2);
+    await userEvent.click(main().getByRole('button', { name: 'Forget what is saved on this device' }));
     expect(screen.queryByText('Welcome back')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Who is this sign-up for?' })).toBeInTheDocument();
     await waitFor(() => expect(first.storage.getItem(STORAGE_KEY) ?? '').not.toContain('Maria'));

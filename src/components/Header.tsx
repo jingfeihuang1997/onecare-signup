@@ -9,6 +9,10 @@ interface HeaderProps {
   pharmacyName: string;
   /** The Start screen offers the language in the page instead, so it hides this button. */
   showLanguage?: boolean;
+  /** "Powered by The One Care" in the header. Off where the page footer carries it. */
+  showCredit?: boolean;
+  /** The language button shows the language's name ("English") instead of a code ("EN"). */
+  languageName?: boolean;
 }
 
 /**
@@ -16,7 +20,7 @@ interface HeaderProps {
  * name starts with the text it shows ("A+", "EN") and then says what it does, so the
  * visible label is part of the accessible name (WCAG 2.5.3).
  */
-export function Header({ pharmacyName, showLanguage = true }: HeaderProps) {
+export function Header({ pharmacyName, showLanguage = true, showCredit = true, languageName = false }: HeaderProps) {
   const { t, language, setLanguage } = useI18n();
   const textSize = useTextSize();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -49,11 +53,13 @@ export function Header({ pharmacyName, showLanguage = true }: HeaderProps) {
     <header className="oc-header">
       <div className="oc-brand">
         <span className="oc-brand__name">{pharmacyName}</span>
-        <span className="oc-brand__by">
-          {t('header.poweredBy')}
-          <Logo />
-          <strong>{t('brand.name')}</strong>
-        </span>
+        {showCredit ? (
+          <span className="oc-brand__by">
+            {t('header.poweredBy')}
+            <Logo />
+            <strong>{t('brand.name')}</strong>
+          </span>
+        ) : null}
       </div>
       <div className="oc-tools" ref={languageRef}>
         {showLanguage ? (
@@ -66,7 +72,9 @@ export function Header({ pharmacyName, showLanguage = true }: HeaderProps) {
               aria-controls={menuOpen ? menuId : undefined}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              {t(`language.short.${language}`)}
+              <span lang={language}>
+                {languageName ? t(`language.${language}`) : t(`language.short.${language}`)}
+              </span>
               {' '}
               <span className="oc-sr">{t('header.language', { language: t(`language.${language}`) })}</span>
             </button>

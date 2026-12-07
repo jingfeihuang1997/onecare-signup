@@ -6,7 +6,7 @@ import { review, type Dictionary } from './entry';
 // They are listed in docs/TRANSLATION-REVIEW.md.
 // Text in [square brackets] is a placeholder waiting for a real value: keep it visible.
 export const es: Dictionary = {
-  'brand.name': 'OneCare',
+  'brand.name': 'The One Care',
 
   'common.continue': 'Continuar',
   'common.back': 'Atrás',
@@ -57,12 +57,9 @@ export const es: Dictionary = {
   'dob.day': 'Día',
   'dob.year': 'Año',
   'dob.monthPlaceholder': 'Elija',
-  'dob.dayPlaceholder': 'DD',
-  'dob.yearPlaceholder': 'AAAA',
 
   'why.ask': 'Por qué lo preguntamos',
   'why.matters': 'Por qué es importante',
-  'why.draftNote': 'Texto en borrador, aún no aprobado.',
 
   'vax.status.due': 'Le toca ahora',
   'vax.status.had': 'Ya puesta · {date}',
@@ -75,7 +72,7 @@ export const es: Dictionary = {
 
   'answer.yes': 'Sí',
   'answer.no': 'No',
-  'answer.notSure': 'No sé',
+  'answer.notSure': 'No estoy seguro',
   'question.numbered': '{number}. {text}',
   'question.answerLabel': 'Respuesta a la pregunta {number}',
 
@@ -89,69 +86,78 @@ export const es: Dictionary = {
 
   // Por qué lo preguntamos
   'reason.patient.name':
-    'El nombre legal del paciente se usa para identificarlo, para encontrar su registro en la farmacia y en el registro estatal de vacunación, y para que coincida con el nombre de la reclamación al seguro. Escríbalo tal como aparece en la tarjeta del seguro o de Medicare.',
+    'Su nombre legal, como aparece en su tarjeta del seguro o de Medicare, se usa para encontrar sus registros y facturar a su plan.',
   'reason.patient.preferredName':
-    'Opcional. Si lo indica, es el nombre que se usa para dirigirse al paciente en mensajes de texto y correos electrónicos. No se usa en las reclamaciones al seguro.',
+    'Opcional. Este nombre se usa en correos electrónicos y mensajes de texto. No se usa para la facturación.',
   'reason.patient.dob':
-    'La fecha de nacimiento se usa para verificar el seguro, para encontrar un registro existente y para determinar qué vacunas y preguntas corresponden a la edad del paciente.',
+    'Su fecha de nacimiento se usa para encontrar sus registros, verificar su seguro y mostrar las vacunas recomendadas para su edad.',
   'reason.patient.sex':
-    'El sexo ayuda al farmacéutico a comprobar qué vacunas y preguntas de salud corresponden. También se usa, sin su nombre, en un estudio sobre a qué grupos de personas llegan las clínicas de vacunación. Puede elegir "Prefiero no decirlo". Su respuesta no cambia la atención que recibe.',
+    'Algunas vacunas tienen efectos secundarios relacionados con el sexo. El farmacéutico usa esta información para dar la atención más segura. Puede elegir "Prefiero no decirlo".',
   'reason.patient.race':
-    'Opcional. La raza se usa, sin su nombre, en un estudio sobre a qué grupos de personas llegan las clínicas de vacunación, para encontrar y corregir las diferencias. Su respuesta no cambia la atención que recibe.',
+    'Opcional. Su respuesta se usa sin su nombre para confirmar que nuestras clínicas atienden a todas las comunidades. No afecta su atención.',
   'reason.insurance.medicareNumber':
-    'El número de Medicare es necesario para facturar a Medicare, de modo que el paciente no tenga que pagar de su bolsillo.',
+    'Medicare Parte B usa este número para pagar las vacunas contra la gripe, el COVID-19, el neumococo y algunas de hepatitis B. Las vacunas contra la culebrilla, el VRS y Tdap las paga un plan de medicamentos de Medicare (Parte D), así que añada también esa tarjeta. El farmacéutico confirmará cualquier costo antes de la vacuna.',
   'reason.insurance.ssn4':
-    'La farmacia usa los últimos cuatro dígitos del número de Seguro Social para facturar correctamente al seguro o a Medicare, de modo que el paciente no tenga que pagar de su bolsillo.',
+    'Obligatorio. Algunos planes de seguro usan los últimos 4 dígitos del número de Seguro Social para encontrar el registro del paciente.',
   'reason.insurance.cardPhoto':
-    'Opcional. Una foto de la tarjeta permite leer los datos del seguro y completarlos automáticamente. Las imágenes se guardan para la farmacia.',
+    'Opcional. Una foto permite completar los datos de la tarjeta automáticamente. La farmacia guarda la foto con el registro hasta que se borre.',
   'reason.insurance.company':
-    'La farmacia necesita el nombre de la aseguradora para facturar la vacuna. Aparece en la tarjeta del seguro.',
-  'reason.insurance.memberId': 'El número de miembro identifica al paciente en el plan de seguro.',
-  'reason.insurance.groupId': 'El número de grupo identifica al empleador o al plan de grupo.',
-  'reason.helper.name':
-    'Su nombre deja constancia de quién completó este formulario y quién firma en nombre del paciente.',
+    'El nombre de la aseguradora es necesario para facturar la vacuna. Aparece en la tarjeta.',
+  'reason.insurance.memberId':
+    'El número de miembro identifica al paciente en el plan. Aparece en el frente de la tarjeta.',
+  'reason.insurance.groupId':
+    'Opcional. El número de empleador o de grupo, si aparece en la tarjeta.',
+  'reason.helper.name': 'Esto registra quién llenó el formulario y quién firma.',
   'reason.helper.relationship':
-    'Su relación indica en calidad de qué firma usted por el paciente, por ejemplo como madre o padre, hija o hijo adulto, o representante legal.',
+    'Esto registra su autoridad para firmar por {name}, por ejemplo como padre, madre o tutor legal.',
   'reason.helper.phone':
-    'Los recordatorios y los avisos del día de la clínica se envían a la persona que gestiona la cita.',
+    'La farmacia se comunicará con usted, en lugar de con {name}, sobre esta visita.',
   'reason.extras.address':
-    'Opcional. La farmacia guarda la dirección del paciente para futuras entregas de medicamentos. No es necesaria para la facturación.',
+    'Su dirección se usa para facturar a su seguro y para registrar sus vacunas en el registro estatal de vacunación. Es obligatoria cuando se factura al seguro.',
   'reason.extras.phone':
-    'Opcional. La farmacia usa este número solo si necesita comunicarse con el paciente sobre esta visita.',
-  'reason.extras.health': 'El farmacéutico necesita estas respuestas antes de aplicar una vacuna.',
-  'reason.sign.signer':
-    'Deja constancia de si firmó el paciente o la persona que lo ayuda, junto con el nombre de quien firma.',
-  'reason.sign.signature': 'La firma es la constancia del consentimiento.',
+    'Opcional. La farmacia usa este número solo si necesita comunicarse con usted sobre esta visita.',
+  'reason.extras.health':
+    'El farmacéutico necesita estas respuestas para aplicar la vacuna de forma segura.',
+  'reason.sign.signer': 'Esto registra si firmó el paciente o la persona que le ayuda.',
+  'reason.sign.signature': 'La firma registra el consentimiento.',
   'reason.sign.pharmacyConsent':
-    'Deja constancia del consentimiento para que la farmacia aplique la vacuna y facture a la aseguradora.',
+    'Esto autoriza a la farmacia a aplicar la vacuna y, si hay seguro, a facturar al plan.',
   'reason.sign.onecareConsent':
-    'Deja constancia de la aceptación de los términos de servicio y el aviso de privacidad de OneCare.',
+    'Esto registra la aceptación de los Términos de uso y el Aviso de privacidad de The One Care.',
 
   // Por qué es importante
   'vaccine.flu.why':
-    'La gripe puede acabar en una hospitalización, sobre todo en personas mayores y en personas con enfermedades crónicas. La vacuna se actualiza cada año.',
-  'vaccine.covid.why': 'Reduce el riesgo de COVID-19 grave. La vacuna se actualiza cada temporada.',
+    'Desde 2010, la gripe ha enviado al hospital a entre 140,000 y 710,000 personas en EE. UU. cada año, y entre 12,000 y 56,000 han muerto. Los adultos mayores corren el mayor riesgo.',
+  'vaccine.covid.why':
+    'De julio de 2024 a junio de 2025, el COVID-19 causó en EE. UU. unas 290,000 a 450,000 hospitalizaciones y 34,000 a 53,000 muertes.',
   'vaccine.tdap.why':
-    'Protege contra el tétanos, la difteria y la tosferina. Un refuerzo mantiene la protección.',
+    'La tos ferina se está propagando de nuevo: EE. UU. reportó unos 28,000 casos en 2025 y al menos 13 personas murieron, la mayoría bebés. El tétanos mata hasta a 3 de cada 10 personas que lo contraen.',
   'vaccine.shingles.why':
-    'El herpes zóster es un sarpullido doloroso que puede dejar un dolor en los nervios durante meses. El riesgo aumenta con la edad.',
+    'Alrededor de 1 de cada 3 personas en EE. UU. tiene culebrilla. Hasta 4 de cada 100 necesitan hospitalización, sobre todo adultos mayores y personas con el sistema inmunitario débil.',
   'vaccine.pneumococcal.why':
-    'Protege contra una bacteria que causa neumonía, infección de la sangre y meningitis.',
-  'vaccine.rsv.why': 'El VRS puede causar una infección pulmonar grave en personas mayores.',
+    'La neumonía neumocócica causa más de 150,000 hospitalizaciones y unas 5,000 muertes en EE. UU. cada año, sobre todo en adultos mayores.',
+  'vaccine.rsv.why':
+    'Cada año, el VRS envía al hospital a entre 60,000 y 160,000 adultos de 65 años o más, y entre 6,000 y 10,000 mueren.',
   'vaccine.hepb.why':
-    'La hepatitis B es una infección del hígado que puede durar toda la vida y dañarlo.',
+    'Unas 880,000 personas en EE. UU. viven con hepatitis B crónica, que puede causar cáncer de hígado. En 2024, la hepatitis B figuró como causa en 1,656 certificados de defunción.',
   'vaccine.mmr.why':
-    'Protege contra el sarampión, las paperas y la rubéola. El sarampión se contagia con mucha facilidad.',
-  'vaccine.varicella.why': 'Protege contra la varicela y sus complicaciones.',
-  'vaccine.hpv.why': 'Previene infecciones que pueden causar varios tipos de cáncer más adelante.',
+    'El sarampión ha vuelto: hasta el 29 de octubre se reportaron en EE. UU. 4,852 casos confirmados en 2026, más del doble de los 2,289 casos de todo 2025.',
+  'vaccine.varicella.why':
+    'Antes de la vacuna, la varicela causaba en EE. UU. entre 10,500 y 13,500 hospitalizaciones y entre 100 y 150 muertes cada año. Hoy causa menos de 1,400 hospitalizaciones y 30 muertes.',
+  'vaccine.hpv.why':
+    'El VPH causa más de 27,000 cánceres en mujeres y hombres cada año, y unas 4,000 mujeres mueren cada año de cáncer de cuello uterino.',
   'vaccine.menacwy.why':
-    'Protege contra una infección poco frecuente pero de avance rápido que puede causar meningitis.',
-  'vaccine.dtap.why': 'La vacuna infantil contra la difteria, el tétanos y la tosferina.',
-  'vaccine.hib.why': 'Protege a los niños pequeños contra una bacteria que puede causar meningitis.',
-  'vaccine.rotavirus.why': 'Protege a los bebés contra la diarrea grave y la deshidratación.',
-  'vaccine.polio.why': 'Protege contra la polio, que puede causar parálisis.',
+    'La enfermedad meningocócica es poco común pero rápida: alrededor de 1 de cada 10 personas que la contraen muere.',
+  'vaccine.dtap.why':
+    'Alrededor de la mitad de los bebés menores de 1 año que contraen tos ferina necesitan atención en el hospital. La DTaP también protege contra la difteria y el tétanos.',
+  'vaccine.hib.why':
+    'Antes de la vacuna, el Hib causaba enfermedad grave en unos 20,000 niños pequeños al año en EE. UU. Desde entonces los casos bajaron más del 99%.',
+  'vaccine.rotavirus.why':
+    'Antes de la vacuna, el rotavirus enviaba al hospital a unos 62,500 niños menores de 3 años cada año en EE. UU.',
+  'vaccine.polio.why':
+    'La polio llegó a paralizar a unas 16,000 personas al año en EE. UU. La vacunación lo redujo a cero.',
   'vaccine.hepa.why':
-    'La hepatitis A es una infección del hígado que se transmite por alimentos o agua contaminados o por contacto cercano.',
+    'De 2016 a 2023, grandes brotes de hepatitis A se extendieron por EE. UU., sobre todo por contacto cercano. En 2023 se reportaron 1,648 casos.',
 
   'vaccine.flu.name': 'Influenza (gripe)',
   'vaccine.flu.short': 'Gripe',
@@ -163,11 +169,11 @@ export const es: Dictionary = {
   'vaccine.shingles.short': 'Culebrilla',
   'vaccine.pneumococcal.name': 'Neumococo',
   'vaccine.pneumococcal.short': 'Neumococo',
-  'vaccine.rsv.name': 'VRS',
+  'vaccine.rsv.name': 'VRS para adultos de 50 años o más',
   'vaccine.rsv.short': 'VRS',
   'vaccine.hepb.name': 'Hepatitis B',
   'vaccine.hepb.short': 'Hepatitis B',
-  'vaccine.mmr.name': 'Triple vírica (MMR)',
+  'vaccine.mmr.name': 'MMR (sarampión, paperas y rubéola)',
   'vaccine.mmr.short': 'MMR',
   'vaccine.varicella.name': 'Varicela',
   'vaccine.varicella.short': 'Varicela',
@@ -187,42 +193,6 @@ export const es: Dictionary = {
   'vaccine.hepa.short': 'Hepatitis A',
 
   // Preguntas de salud: traducción pendiente de revisión profesional.
-  'health.q1': review('¿Está enfermo hoy?'),
-  'health.q2': review(
-    '¿Tiene alergias a medicamentos, alimentos, huevos, levadura, algún componente de una vacuna o látex?',
-  ),
-  'health.q3': review('¿Alguna vez ha tenido una reacción grave después de recibir una vacuna?'),
-  'health.q4': review(
-    '¿Algún médico u otro profesional de la salud le ha advertido alguna vez sobre recibir ciertas vacunas o recibir vacunas fuera de un entorno médico?',
-  ),
-  'health.q5': review(
-    '¿Tiene un problema de salud crónico, como una enfermedad del corazón, de los pulmones, del hígado, asma, enfermedad de los riñones, enfermedad metabólica (p. ej., diabetes), anemia u otro trastorno de la sangre?',
-  ),
-  'health.q6': review(
-    '¿Tiene cáncer, leucemia, VIH/SIDA o algún otro problema del sistema inmunitario? ¿Le han diagnosticado artritis reumatoide, espondilitis anquilosante, enfermedad de Crohn, herpes o herpes labial?',
-  ),
-  'health.q7': review(
-    'En los últimos 3 meses, ¿ha tomado medicamentos que debilitan el sistema inmunitario, como cortisona, prednisona, otros esteroides o medicamentos contra el cáncer, o ha recibido radioterapia?',
-  ),
-  'health.q8': review(
-    '¿Ha tenido una convulsión o un problema del cerebro o de otra parte del sistema nervioso, o síndrome de Guillain-Barré?',
-  ),
-  'health.q9': review(
-    'Durante el último año, ¿ha recibido una transfusión de sangre o de productos sanguíneos, o le han administrado inmunoglobulina (gammaglobulina) o un medicamento antiviral (incluidos aciclovir, famciclovir, valaciclovir)?',
-  ),
-  'health.q10': review(
-    'Para mujeres: ¿Está embarazada o existe la posibilidad de que quede embarazada durante el próximo mes?',
-  ),
-  'health.q11': review(
-    '¿Ha recibido alguna vacuna o una prueba cutánea de tuberculosis en las últimas 4 semanas?',
-  ),
-  'health.q12': review('¿Tiene antecedentes de desmayos, en particular con las vacunas?'),
-  'health.q13': review(
-    'Para Tdap y Td de adultos: ¿Tiene un corte, una lesión, una punción o una herida abierta que le haya llevado a ponerse una vacuna contra el tétanos?',
-  ),
-  'health.q14': review(
-    '¿Alguna vez le han diagnosticado una afección cardíaca (miocarditis o pericarditis) o ha tenido síndrome inflamatorio multisistémico (MIS-A o MIS-C) después de una infección por el virus que causa la COVID-19?',
-  ),
 
   'relationship.child': 'Hija o hijo',
   'relationship.spouse': 'Cónyuge o pareja',
@@ -233,7 +203,7 @@ export const es: Dictionary = {
   'section.patient': 'Paciente',
   'section.helper': 'Sus datos',
   'section.vaccines': 'Vacunas',
-  'section.insurance': 'Seguro y Medicare',
+  'section.insurance': 'Seguro',
   'section.extras': 'Ahorre tiempo en la clínica',
   'section.sign': 'Consentimiento y firma',
   'summary.patient.todo': 'Nombre y fecha de nacimiento',
@@ -267,7 +237,7 @@ export const es: Dictionary = {
   'page.start': 'Inicio',
   'page.done': 'Inscripción completa',
   'page.title': '{page} · Inscripción para vacunas en {pharmacy}',
-  'done.forgotten': 'Ya no hay nada guardado en este dispositivo.',
+  'done.forgotten': 'Sus datos se borraron de este dispositivo.',
   'clinic.where': '{pharmacy} · {address}',
   'help.call': '¿Necesita ayuda? Llame a {pharmacy} al {phone}.',
   'aside.signingUp': 'Inscribiendo a {name}',
@@ -287,7 +257,7 @@ export const es: Dictionary = {
   'welcome.continueSelf': 'Continuar su inscripción',
   'welcome.stoppedAt': 'Se quedó en {section}',
   'welcome.saved':
-    'Guardado en este dispositivo desde la última vez. Los números de tarjeta y las firmas nunca se guardan.',
+    'Guardado en este dispositivo desde la última vez. Los números de seguro, las respuestas de salud y las firmas nunca se guardan.',
   'welcome.forget': 'Borrar lo guardado en este dispositivo',
 
   'patient.lead': 'Escriba los datos tal como aparecen en la tarjeta del seguro o de Medicare.',
@@ -295,9 +265,7 @@ export const es: Dictionary = {
   'patient.lastName': 'Apellido',
   'patient.name': 'Nombre completo',
   'patient.preferredName': 'Nombre preferido',
-  'patient.preferredPlaceholder': '¿Cómo debemos llamarle?',
-  'patient.preferredPlaceholder.self': '¿Cómo debemos llamarle?',
-  'patient.looking': 'Buscando un registro...',
+  'patient.looking': 'Buscando un registro existente…',
   'patient.notFound':
     'Aún no tenemos a {name} en nuestros registros. No hay problema: crearemos su registro.',
   'patient.notFound.self':
@@ -311,9 +279,9 @@ export const es: Dictionary = {
   'patient.reject': 'No es {name}',
   'patient.reject.self': 'No soy yo',
   'patient.minorNote':
-    '{name} es menor de 18 años, así que una persona adulta debe hacer la inscripción. En el siguiente paso le pediremos sus datos.',
+    '{name} es menor de 18 años, así que su padre, madre o tutor legal debe completar esta inscripción. El siguiente paso pide sus datos.',
   'patient.minorNote.self':
-    'Usted es menor de 18 años, así que una persona adulta debe hacer la inscripción. En el siguiente paso se pedirán los datos de esa persona.',
+    'Usted es menor de 18 años, así que su padre, madre o tutor legal debe completar esta inscripción. El siguiente paso pide sus datos.',
   'patient.review.preferred': 'Nombre preferido (opcional)',
   'patient.review.addName': 'Añadir un nombre',
   'patient.review.address': 'Dirección',
@@ -349,15 +317,11 @@ export const es: Dictionary = {
     'Según nuestros registros, {name} recibió esta vacuna el {date}, así que quizá no necesite otra. Puede mantenerla y el farmacéutico lo confirmará.',
   'vaccines.hadWarning.self':
     'Según nuestros registros, usted recibió esta vacuna el {date}, así que quizá no necesite otra. Puede mantenerla y el farmacéutico lo confirmará.',
-  'vaccines.ageNote':
-    'Esta vacuna no suele ponerse a la edad de {name}. Puede mantenerla y el farmacéutico lo confirmará.',
-  'vaccines.ageNote.self':
-    'Esta vacuna no suele ponerse a su edad. Puede mantenerla y el farmacéutico lo confirmará.',
   'vaccines.notSure': 'No sé qué necesita {name}',
   'vaccines.notSure.self': 'No sé qué necesito',
-  'vaccines.notSureSub': 'El farmacéutico lo revisará en la clínica.',
-  'vaccines.source':
-    'Según el registro estatal de vacunación ({registry}) y los registros de {pharmacy}. Los registros pueden estar incompletos.',
+  'vaccines.notSureSub':
+    'El farmacéutico lo revisará en la clínica. Se quita lo que haya elegido arriba.',
+  'vaccines.source': 'Fuente',
   'vaccines.aboutPlaceholder':
     'Esta vacuna se aplica con una inyección en la clínica. Antes de aplicarla, el farmacéutico revisa el registro y confirma el producto y el momento adecuados.',
   'vaccines.goodToKnowPlaceholder':
@@ -373,14 +337,16 @@ export const es: Dictionary = {
   'insurance.retake': 'Repetir',
   'insurance.photoAlt.front': 'Foto del frente de la tarjeta',
   'insurance.photoAlt.back': 'Foto del reverso de la tarjeta',
-  'insurance.reading': 'Leyendo la tarjeta...',
-  'insurance.readFailed': 'No pudimos leer la tarjeta. Por favor, escriba los datos.',
-  'insurance.fieldCheck': 'Por favor, revise este dato. La foto no se leía bien aquí.',
+  'insurance.reading': 'Leyendo su tarjeta…',
+  'insurance.readFailed':
+    'No pudimos leer la tarjeta. Tome la foto de nuevo o escriba los datos a mano.',
+  'insurance.fieldCheck': 'Revise este número. Era difícil de leer en la foto.',
   'insurance.company': 'Aseguradora',
   'insurance.memberId': 'Número de miembro',
-  'insurance.groupId': 'Número de grupo',
+  'insurance.groupId': 'RxGrp o número de grupo',
   'insurance.medicareNumber': 'Número de Medicare (MBI)',
-  'insurance.medicareHint': 'Use el número de la tarjeta roja, blanca y azul de Medicare.',
+  'insurance.medicareHint':
+    'Por ejemplo 1EG4-TE5-MK72. Tiene 11 números y letras mayúsculas y está en la tarjeta roja, blanca y azul. Si también tiene una tarjeta de Medicare Advantage o de un plan de medicamentos, la farmacia puede pedirla.',
   'insurance.ssn4': 'Últimos 4 dígitos del número de Seguro Social',
   'insurance.secondCard': 'Añadir una segunda tarjeta',
   'insurance.secondCardNote':
@@ -405,11 +371,10 @@ export const es: Dictionary = {
   'extras.continue': 'Continuar a la firma',
   'extras.skip': 'Omitir por ahora',
   'extras.health.title': 'Preguntas de salud',
-  'extras.health.savedNone': 'Guardado: las {total} son No',
-  'extras.health.savedSome': 'Guardado: {count} de {total} ya no son No',
-  'extras.health.lead':
-    'Las {total} empiezan en No. Cambie las que deban ser Sí o No sé, respondiendo por {name}.',
-  'extras.health.lead.self': 'Las {total} empiezan en No. Cambie las que deban ser Sí o No sé.',
+  'extras.health.savedNone': 'Guardado. Respondió No a todas las preguntas.',
+  'extras.health.savedSome':
+    'Guardado. Respondió Sí o No estoy seguro a {count} preguntas. El farmacéutico las revisará con usted.',
+  'extras.health.lead': 'Responda cada pregunta. Si no está seguro, elija "No estoy seguro".',
   'extras.health.save': 'Guardar respuestas',
   'extras.more.choose': 'Elija una opción',
   'sex.female': 'Femenino',
@@ -421,14 +386,14 @@ export const es: Dictionary = {
   'race.black': 'Negro o afroamericano',
   'race.nhpi': 'Nativo de Hawái u otra isla del Pacífico',
   'race.white': 'Blanco',
-  'race.other': 'Otra',
+  'race.other': 'Otra raza',
   'race.preferNot': 'Prefiero no decirlo',
   'extras.address.title': 'Dirección de {name}',
   'extras.address.title.self': 'Su dirección',
   'extras.address.todo': 'Añadir una dirección',
   'extras.address.search': 'Empiece a escribir la dirección',
   'extras.address.byHand': 'Escribir la dirección a mano',
-  'extras.address.noMatch': 'No encontramos esa dirección. Puede escribirla a mano.',
+  'extras.address.noMatch': 'No se encontró una dirección. Elija "Escribir la dirección a mano".',
   'extras.address.useSearch': 'Buscar la dirección',
   'extras.address.street': 'Calle y número',
   'extras.address.unit': 'Apartamento o unidad',
@@ -439,50 +404,24 @@ export const es: Dictionary = {
   'extras.address.chosen': 'Dirección',
   'extras.address.change': 'Usar otra dirección',
   'extras.reminders.title': 'Recordatorios',
-  'extras.reminders.phone': 'Número de celular para el recordatorio',
-  'extras.reminders.email': 'Correo electrónico para el recordatorio',
 
   'sign.submit': 'Inscribirme',
   'sign.submit#pass': 'Firmar y obtener mi pase',
   'sign.submitNamed': 'Inscribir a {name}',
   'sign.submitNamed#pass': 'Firmar y obtener el pase de {name}',
-  'sign.lead': 'Toque cualquier línea de arriba para cambiarla.',
-  'sign.lead#pass': 'Toque cualquier línea de abajo para cambiarla.',
+  'sign.lead':
+    'Último paso: revise y firme. Elija cualquier sección de arriba para revisarla o cambiarla.',
+  'sign.lead#pass': 'Último paso: revise y firme. Elija cualquier línea de abajo para cambiarla.',
   'review.you': 'Usted',
   'sign.who': '¿Quién firma?',
-  'sign.thePatient': 'El paciente',
-  'sign.signingFor': 'Firma por {name}',
-  'sign.signerName': 'Nombre completo de quien firma',
-  'sign.signerNameHint': 'Cámbielo si no es correcto.',
+  'sign.signerName': 'Escriba su nombre completo para firmar',
+  'sign.signerNameHint': 'Escríbalo como aparece: {name}',
   'sign.signature': 'Firma',
-  'sign.how': 'Cómo firmar',
-  'sign.type': 'Escribir',
-  'sign.draw': 'Dibujar',
-  'sign.typedHint': 'El nombre escrito arriba pasa a ser la firma.',
   'sign.drawArea': 'Dibuje su firma aquí',
   'sign.drawn': 'Su firma dibujada',
   'sign.clear': 'Borrar',
-  'sign.agreeTyped': review('Acepto que este nombre escrito es mi firma electrónica.'),
-  'sign.pharmacyConsent': 'Consentimiento de la farmacia',
-  'sign.pharmacyConsentText': review(
-    'Firmo en nombre de {patient}. Doy mi consentimiento para que {pharmacy} vacune a {name}. He revisado la información sobre las vacunas, entiendo los riesgos y los beneficios, y autorizo la facturación a la aseguradora de {name}. El consentimiento puede retirarse en cualquier momento.',
-  ),
-  'sign.pharmacyConsentText.self': review(
-    'Doy mi consentimiento para que {pharmacy} me vacune. He revisado la información sobre las vacunas, entiendo los riesgos y los beneficios, y autorizo la facturación a mi aseguradora. El consentimiento puede retirarse en cualquier momento.',
-  ),
-  'sign.readInfo': 'Leer la información sobre las vacunas',
-  'sign.infoPlaceholder':
-    'Para cada vacuna, la farmacia entrega una Hoja de información sobre la vacuna: un resumen breve de contra qué protege, quién debe recibirla y sus posibles efectos secundarios. Puede pedírsela al farmacéutico y leerla antes de la inyección.',
-  'sign.onecareConsent': 'Consentimiento de OneCare',
-  'sign.onecareConsentText': review(
-    'He leído y acepto los términos de servicio y el aviso de privacidad de OneCare.',
-  ),
-  'sign.readTerms': 'Leer los términos de servicio y el aviso de privacidad de OneCare',
-  'sign.termsPlaceholder':
-    '[Términos de servicio y aviso de privacidad: por suministrar por OneCare.]',
-  'sign.pressAgain': review(
-    'Hay casillas de arriba sin marcar. Pulse «{button}» otra vez para aceptarlas todas y terminar.',
-  ),
+  'sign.pharmacyConsent': 'Consentimiento para la vacunación',
+  'sign.onecareConsent': 'Consentimiento de The One Care',
 
   'done.title': '{name} ya tiene su inscripción',
   'done.title#pass': 'El pase de {name} está listo.',
@@ -495,40 +434,36 @@ export const es: Dictionary = {
   'done.confirmation': 'Número de confirmación: {id}',
   'done.calendar': 'Añadir al calendario',
   'done.calendarTitle': 'Clínica de vacunación en {pharmacy}',
-  'done.calendarVaccines': 'Vacunas solicitadas para {name}: {vaccines}',
   'done.another': 'Inscribir a otra persona',
   'done.another#pass': 'Obtener un pase para otra persona',
   'done.stillOpen': 'Aún pendiente',
-  'done.stillOpenText': 'Opcional. Añádalo ahora, o el farmacéutico se lo preguntará en la clínica.',
-  'done.open.health': 'Responder las {total} preguntas',
-  'done.open.moreLabel': 'Raza',
-  'done.open.more': 'Añadir la raza',
-  'done.open.reminders': 'Elegir un recordatorio',
+  'done.stillOpenText': 'Opcional. Puede añadirlos ahora si lo desea.',
+  'done.open.health': 'Responder las preguntas de salud',
   'done.saved':
-    'Guardado en este dispositivo para que la próxima vez sea más rápido. Los números de tarjeta y las firmas nunca se guardan.',
+    'Guardado en este dispositivo, como usted pidió. Los números de seguro, las respuestas de salud y las firmas nunca se guardan.',
 
-  'error.firstName': 'Escriba el nombre.',
-  'error.lastName': 'Escriba el apellido.',
-  'error.dobMissing': 'Escriba la fecha de nacimiento: mes, día y año.',
-  'error.dobInvalid': 'Escriba una fecha real, como 04 12 1954.',
-  'error.dobFuture': 'La fecha de nacimiento no puede estar en el futuro.',
-  'error.lookupFailed': 'No pudimos buscar un registro. Por favor, inténtelo de nuevo.',
+  'error.firstName': 'Escriba el nombre como aparece en la tarjeta del seguro.',
+  'error.lastName': 'Escriba el apellido como aparece en la tarjeta del seguro.',
+  'error.dobMissing': 'Escriba el mes, el día y el año de nacimiento.',
+  'error.dobInvalid': 'Revise la fecha. Por ejemplo, el 14 de febrero de 1954 es 02 14 1954.',
+  'error.dobFuture': 'La fecha de nacimiento no puede ser futura. Revise el año.',
+  'error.lookupFailed':
+    'No pudimos buscar un registro existente. Puede continuar; el farmacéutico lo revisará en la clínica.',
   'error.helperFirstName': 'Escriba su nombre.',
   'error.helperLastName': 'Escriba su apellido.',
-  'error.relationship': 'Elija su relación.',
-  'error.relationshipOther': 'Describa su relación.',
-  'error.phone': 'Escriba un número de teléfono de 10 dígitos, como (313) 555-0142.',
-  'error.email': 'Escriba el correo completo, como nombre@ejemplo.com.',
-  'error.vaccines': 'Elija al menos una vacuna, o marque «No sé qué necesita».',
+  'error.relationship': 'Elija su relación con {name}.',
+  'error.relationshipOther': 'Describa su relación con {name}.',
+  'error.phone': 'Escriba un número de teléfono de 10 dígitos, por ejemplo (313) 555-0142.',
+  'error.email': 'Escriba un correo electrónico completo, por ejemplo nombre@ejemplo.com.',
+  'error.vaccines': 'Elija al menos una vacuna, o elija "No sé qué necesito".',
   'error.insuranceKind': 'Elija el tipo de seguro.',
-  'error.medicareNumber': 'Escriba el número de Medicare de 11 caracteres, como 1EG4-TE5-MK73.',
-  'error.ssn4': 'Escriba los últimos 4 dígitos.',
+  'error.medicareNumber':
+    'Escriba el número de Medicare de 11 caracteres de la tarjeta roja, blanca y azul. Usa números y letras mayúsculas.',
+  'error.ssn4': 'Escriba los últimos 4 dígitos del número de Seguro Social.',
   'error.insuranceCard':
-    'Añada fotos del frente y del reverso de la tarjeta, o escriba los datos a mano.',
-  'error.signerName': 'Escriba el nombre completo de quien firma.',
-  'error.signature': 'Dibuje su firma en el recuadro, o cambie a Escribir.',
-  'error.signMissing': 'Antes de firmar, complete: {sections}.',
-  'error.submit': 'No pudimos enviar la inscripción. Por favor, inténtelo de nuevo.',
+    'Añada fotos del frente y del reverso de la tarjeta, o elija "Escribir los datos a mano".',
+  'error.submit':
+    'Su inscripción no se envió. Inténtelo de nuevo. Si el problema continúa, llame a {pharmacy} al {phone}.',
 
   'b.start.title': 'Reservemos un lugar en la clínica de vacunación.',
   'b.start.passNote': 'Cuatro sellos y el pase es suyo.',
@@ -548,12 +483,12 @@ export const es: Dictionary = {
   'summary.extras.phone': 'Teléfono añadido',
   'summary.insurance.notSure': 'No está seguro. El farmacéutico lo revisará en la clínica.',
   'reason.extras.reminders':
-    'Opcional. Se envía un recordatorio antes de la clínica por correo electrónico, por mensaje de texto o por ambos, solo si usted lo elige.',
+    'Opcional. Se envía un recordatorio antes de la clínica por correo electrónico, mensaje de texto o ambos.',
   'reason.patient.email':
-    'Obligatorio. La confirmación de esta inscripción se envía a este correo electrónico. Puede ser del paciente o de alguien que le ayuda, como un familiar o un tutor.',
+    'La confirmación de su inscripción se envía a esta dirección. Puede ser su propio correo o el de un familiar.',
   'error.insuranceHas': 'Elija Sí, No o No estoy seguro.',
-  'error.memberId': 'Escriba el número de miembro.',
-  'patient.sex': 'Sexo',
+  'error.memberId': 'Escriba el número de miembro como aparece en la tarjeta.',
+  'patient.sex': 'Sexo (como aparece en la tarjeta del seguro o la identificación)',
   'patient.email': 'Correo electrónico para la confirmación',
   'patient.emailHint': 'Aquí se envía la confirmación de la inscripción.',
   'patient.emailOwner': '¿De quién es este correo?',
@@ -576,8 +511,6 @@ export const es: Dictionary = {
   'insurance.replacePhoto': 'Cambiar foto',
   'insurance.takePhoto': 'Tomar foto',
   'insurance.ofSide': ': {side}',
-  'insurance.readResult':
-    'Leímos esto de la tarjeta: {details}. Si no es correcto, elija "Escribir los datos a mano".',
   'insurance.details.title': 'Escriba los datos del seguro de {name}',
   'insurance.details.title.self': 'Escriba los datos de su seguro',
   'insurance.uploadInstead': 'Subir una tarjeta en su lugar',
@@ -588,59 +521,57 @@ export const es: Dictionary = {
   'extras.health.open': 'Responder las preguntas de salud',
   'extras.health.change': 'Cambiar las respuestas',
   'extras.phone': 'Número de teléfono',
-  'extras.phoneHint': 'Por si la farmacia necesita comunicarse con {name}.',
-  'extras.phoneHint.self': 'Por si la farmacia necesita comunicarse con usted.',
-  'extras.reminders.text':
-    '¿Quiere un recordatorio antes de la clínica? Elija correo electrónico, mensaje de texto o ambos.',
-  'extras.reminders.byEmail': 'Recordármelo por correo electrónico',
-  'extras.reminders.byText': 'Recordármelo por mensaje de texto',
-  'extras.reminders.emailTo': 'Adónde enviar el recordatorio por correo',
-  'extras.reminders.textTo': 'Adónde enviar el recordatorio por mensaje de texto',
-  'extras.reminders.sameEmail': 'El correo indicado para la confirmación',
-  'extras.reminders.samePhone': 'El número de teléfono indicado antes',
-  'extras.reminders.otherEmail': 'Usar otro correo electrónico',
-  'extras.reminders.otherPhone': 'Usar otro número',
-  'extras.reminders.note':
-    'La confirmación de la inscripción se envía por correo electrónico, elija o no un recordatorio.',
-  'extras.race': 'Raza',
+  'extras.phoneHint':
+    'Por si la farmacia necesita comunicarse con {name}. Los recordatorios por texto se envían aquí.',
+  'extras.phoneHint.self':
+    'Por si la farmacia necesita comunicarse con usted. Los recordatorios por texto se envían aquí.',
+  'extras.race': 'Raza (opcional). Elija todas las que correspondan.',
 
-  'vaccines.productDraft': 'Las notas sobre los productos son un borrador, aún sin aprobar.',
+  'vaccines.productDraft':
+    'Las notas de los productos se revisaron con sus etiquetas. El farmacéutico confirma el producto adecuado en la clínica.',
   'insurance.planName': 'Nombre del plan',
-  'insurance.bin': 'BIN',
-  'insurance.pcn': 'PCN',
+  'insurance.bin': 'RxBIN',
+  'insurance.pcn': 'RxPCN (si aparece en su tarjeta)',
   'reason.insurance.planName':
-    'El nombre del plan aparece en la tarjeta del seguro y se usa para la facturación.',
-  'reason.insurance.bin': 'El BIN dirige la reclamación de la farmacia al procesador correcto.',
+    'El nombre del plan aparece en la tarjeta y se usa para la facturación.',
+  'reason.insurance.bin':
+    'Un número de 6 dígitos marcado como RxBIN en la mayoría de las tarjetas. Elija "Mi tarjeta no los muestra" si la tarjeta no lo tiene.',
   'reason.insurance.pcn':
-    'El PCN es un segundo número de enrutamiento que se usa junto con el BIN.',
-  'error.cardDetail': 'Escriba este dato como aparece en la tarjeta.',
-  'error.sex': 'Elija una opción. "Prefiero no decirlo" es una de ellas.',
+    'Un código de facturación marcado como RxPCN en la mayoría de las tarjetas de farmacia. Déjelo en blanco si la tarjeta no lo muestra.',
+  'error.cardDetail': 'Escríbalo como aparece en la tarjeta.',
+  'error.sex': 'Elija una opción. Puede elegir "Prefiero no decirlo".',
   'stamps.goTo': 'Ir a {name}',
   'product.fluzone-hd.details':
-    'Vacuna contra la gripe de dosis alta, hecha para adultos de 65 años o más.',
+    'Vacuna contra la gripe de dosis más alta para adultos de 65 años o más.',
   'product.fluad.details':
-    'Vacuna contra la gripe con un ingrediente añadido (adyuvante) para una respuesta más fuerte, para adultos de 65 años o más.',
-  'product.flublok.details': 'Vacuna contra la gripe sin huevo, para adultos de 18 años o más.',
-  'product.fluzone.details':
-    'Vacuna contra la gripe de dosis estándar, a partir de los 6 meses de edad.',
-  'product.spikevax.details': 'Vacuna de ARNm contra el COVID-19, de Moderna.',
-  'product.comirnaty.details': 'Vacuna de ARNm contra el COVID-19, de Pfizer-BioNTech.',
+    'Vacuna contra la gripe con un ingrediente añadido que ayuda al cuerpo a responder con más fuerza, para adultos de 65 años o más.',
+  'product.flublok.details': 'Vacuna contra la gripe sin huevo, a partir de los 9 años.',
+  'product.fluzone.details': 'Vacuna estándar contra la gripe, a partir de los 6 meses.',
+  'product.spikevax.details':
+    'Vacuna de ARNm contra el COVID-19 de Moderna. Para adultos de 65 años o más, y de 6 meses a 64 años con una condición de alto riesgo.',
+  'product.comirnaty.details':
+    'Vacuna de ARNm contra el COVID-19 de Pfizer-BioNTech. Para mayores de 65 años, y de 5 a 64 con una condición de alto riesgo.',
   'product.nuvaxovid.details':
-    'Vacuna contra el COVID-19 a base de proteínas, de Novavax; una opción para quien prefiere no recibir una vacuna de ARNm.',
-  'product.arexvy.details': 'Vacuna contra el VRS de GSK para adultos mayores. Una dosis.',
+    'Vacuna contra el COVID-19 a base de proteínas, no de ARNm. Para mayores de 65 años, y de 12 a 64 con una condición de alto riesgo.',
+  'product.arexvy.details':
+    'Una dosis. Los CDC recomiendan la vacuna contra el VRS para todos los adultos de 75 años o más, y de 50 a 74 con mayor riesgo.',
   'product.abrysvo.details':
-    'Vacuna contra el VRS de Pfizer para adultos mayores; también se aplica en el embarazo para proteger al recién nacido. Una dosis.',
+    'Una dosis. Los CDC recomiendan la vacuna contra el VRS para todos los adultos de 75 años o más, y de 50 a 74 con mayor riesgo. También se aplica en el embarazo, semanas 32 a 36, para proteger al recién nacido.',
   'product.mresvia.details':
-    'Vacuna de ARNm contra el VRS de Moderna para adultos mayores. Una dosis.',
-  'product.boostrix.details': 'Refuerzo de Tdap de GSK, a partir de los 10 años.',
+    'Una dosis. Los CDC recomiendan la vacuna contra el VRS para todos los adultos de 75 años o más, y de 50 a 74 con mayor riesgo.',
+  'product.boostrix.details':
+    'Refuerzo de Tdap de GSK, a partir de los 10 años, también en el embarazo.',
   'product.adacel.details': 'Refuerzo de Tdap de Sanofi, de los 10 a los 64 años.',
   'product.shingrix.details':
-    'Vacuna recombinante contra la culebrilla, de GSK. Dos dosis, con 2 a 6 meses de separación.',
-  'product.prevnar20.details': 'Vacuna conjugada de Pfizer que cubre 20 tipos de neumococo.',
-  'product.capvaxive.details': 'Vacuna conjugada de Merck que cubre 21 tipos, hecha para adultos.',
-  'product.vaxneuvance.details': 'Vacuna conjugada de Merck que cubre 15 tipos de neumococo.',
+    'Dos dosis, con 2 a 6 meses de separación, para adultos de 50 años o más.',
+  'product.prevnar20.details':
+    'Cubre 20 tipos de neumococo. El farmacéutico elegirá la adecuada para usted.',
+  'product.capvaxive.details':
+    'Cubre 21 tipos. Para adultos y algunos niños con mayor riesgo. El farmacéutico elegirá la adecuada para usted.',
+  'product.vaxneuvance.details':
+    'Cubre 15 tipos de neumococo. El farmacéutico elegirá la adecuada para usted.',
   'product.pneumovax23.details':
-    'Vacuna de polisacáridos de Merck que cubre 23 tipos de neumococo.',
+    'Cubre 23 tipos de neumococo. El farmacéutico elegirá la adecuada para usted.',
   'product.heplisav-b.details':
     'Dos dosis, con un mes de separación. Para adultos de 18 años o más.',
   'product.engerix-b.details': 'Tres dosis a lo largo de seis meses.',
@@ -651,7 +582,7 @@ export const es: Dictionary = {
   'product.priorix.details': 'Vacuna viva de GSK contra el sarampión, las paperas y la rubéola.',
   'product.varivax.details': 'Vacuna viva contra la varicela, de Merck. Dos dosis.',
   'product.ipol.details': 'Vacuna inactivada contra la polio, de Sanofi; se aplica como inyección.',
-  'product.menquadfi.details': 'A partir de los 2 años.',
+  'product.menquadfi.details': 'A partir de las 6 semanas de edad.',
   'product.menveo.details': 'De los 2 meses a los 55 años.',
   'product.daptacel.details': 'Para niños de 6 semanas a 6 años.',
   'product.infanrix.details': 'Para niños de 6 semanas a 6 años.',
@@ -661,4 +592,362 @@ export const es: Dictionary = {
   'product.rotateq.details': 'Gotas por la boca. Tres dosis.',
   'product.rotarix.details': 'Gotas por la boca. Dos dosis.',
   'product.gardasil9.details': 'Cubre 9 tipos de VPH. Dos o tres dosis, según la edad.',
+
+  'common.newTab': '(se abre en una pestaña nueva)',
+  'error.prefix': 'Error:',
+  'language.help': '¿Necesita ayuda en otro idioma? Llame a {pharmacy} al {phone}.',
+  'footer.label': 'Pie de página',
+  'start.time': 'Esto toma unos 3 minutos. Tenga a mano su tarjeta del seguro o de Medicare.',
+  'clinic.closed':
+    'La inscripción para esta clínica ya cerró. Llame a {pharmacy} al {phone} para conocer otras fechas.',
+  'restored.notice':
+    'Por su privacidad, algunas respuestas no se guardaron. Responda de nuevo las secciones marcadas.',
+  'nav.state.again': 'Responda de nuevo',
+  'save.legend': '¿Guardar estos datos en este dispositivo para la próxima vez?',
+  'save.hint':
+    'Elija No en una computadora compartida. Los números de seguro, las respuestas de salud y las firmas nunca se guardan.',
+  'save.no': 'No, no guardarlos',
+  'save.yes': 'Sí, guardarlos en este dispositivo',
+  'patient.emailOwner.other': 'De otra persona',
+  'helper.reuse.title': '¿Sigue siendo {name}?',
+  'helper.reuse.text':
+    'Estos datos son de una inscripción anterior en este dispositivo. Confírmelos antes de volver a usarlos.',
+  'helper.reuse.yes': 'Sí, soy yo',
+  'helper.reuse.no': 'No, otra persona está llenando esto',
+  'relationship.guardianMinor': 'Tutor legal',
+  'error.name': 'Use solo letras, espacios, guiones y apóstrofos.',
+  'error.relationshipMinor':
+    'Para menores de 18 años, la inscripción debe completarla su padre, madre o tutor legal.',
+  'error.helperReuse': 'Confirme quién está llenando este formulario.',
+  'reason.patient.name.other':
+    'El nombre legal de {name}, como aparece en su tarjeta del seguro o de Medicare, se usa para encontrar sus registros y facturar a su plan.',
+  'reason.patient.dob.other':
+    'La fecha de nacimiento de {name} se usa para encontrar sus registros, verificar su seguro y mostrar las vacunas recomendadas para su edad.',
+  'reason.patient.race.other':
+    'Opcional. La respuesta se usa sin el nombre de {name} para confirmar que nuestras clínicas atienden a todas las comunidades. No afecta su atención.',
+  'reason.extras.address.other':
+    'La dirección de {name} se usa para facturar a su seguro y para registrar sus vacunas en el registro estatal de vacunación. Es obligatoria cuando se factura al seguro.',
+  'vaccine.rsvPregnancy.name': 'VRS durante el embarazo (semanas 32 a 36)',
+  'vaccine.rsvPregnancy.short': 'VRS (embarazo)',
+  'vaccine.rsvPregnancy.why':
+    'Se aplica en las semanas 32 a 36 del embarazo, en temporada, y protege al bebé del VRS en sus primeros meses. Abrysvo es la única vacuna contra el VRS que se aplica en el embarazo.',
+  'vaccines.registry':
+    'Según el registro estatal de vacunación ({registry}) y los registros de {pharmacy}. Los registros pueden estar incompletos.',
+  'vaccines.together':
+    'Puede recibir más de una vacuna en la misma visita. Es seguro y común. El farmacéutico confirmará lo que le conviene.',
+  'vaccines.together.other':
+    'Se puede aplicar más de una vacuna en la misma visita. Es seguro y común. El farmacéutico confirmará lo que le conviene a {name}.',
+  'vaccines.adultSheet': 'Por qué los adultos necesitan vacunas (hoja de 1 página, en inglés)',
+  'vaccines.recommended': 'Recomendadas para usted',
+  'vaccines.recommended.other': 'Recomendadas para {name}',
+  'vaccines.otherGroup': 'Otras vacunas',
+  'vaccines.multiple':
+    'Normalmente se pueden aplicar en la misma visita. El farmacéutico lo confirmará.',
+  'vaccines.line.due': 'Le corresponde ahora, según el registro estatal.',
+  'vaccines.line.flu': 'Recomendada cada temporada de gripe.',
+  'vaccines.line.flu65':
+    'Recomendada cada temporada de gripe. A partir de los 65 años se prefieren las vacunas de dosis alta o con adyuvante.',
+  'vaccines.line.covid':
+    'Vacuna actualizada disponible esta temporada para adultos de 65 años o más.',
+  'vaccines.line.covidOther':
+    'Para personas con ciertas condiciones de salud. El farmacéutico lo confirmará.',
+  'vaccines.line.rsv': 'Recomendada una vez a partir de los 75 años.',
+  'vaccines.line.rsvOther':
+    'Recomendada para algunos adultos de 50 a 74 años con ciertas condiciones de salud. El farmacéutico lo confirmará.',
+  'vaccines.line.rsvPregnancy':
+    'Se aplica en las semanas 32 a 36 del embarazo, en temporada, para proteger al bebé. Solo Abrysvo.',
+  'vaccines.line.shingles': 'Recomendada a partir de los 50 años, 2 dosis.',
+  'vaccines.line.shinglesOther': 'Para personas con el sistema inmunitario debilitado.',
+  'vaccines.line.pneumococcal': 'Recomendada a partir de los 50 años.',
+  'vaccines.line.pneumococcalOther': 'Para personas con ciertas condiciones de salud.',
+  'vaccines.line.tdap': 'Recomendada una vez en la edad adulta y luego un refuerzo cada 10 años.',
+  'vaccines.line.hepb': 'Recomendada para adultos menores de 60 años.',
+  'vaccines.line.hepbOther':
+    'Para adultos con factores de riesgo, o para cualquiera que quiera protegerse.',
+  'vaccines.line.hpv': 'Recomendada hasta los 26 años.',
+  'vaccines.line.hpvOther': 'Hable con el farmacéutico.',
+  'vaccines.line.pharmacistConfirms': 'El farmacéutico confirmará si es adecuada para usted.',
+  'vaccines.line.child': 'El farmacéutico confirmará lo que su hijo o hija necesita.',
+  'vaccines.decide': 'Si no es hoy',
+  'vaccines.notToday': 'Hoy no',
+  'vaccines.askAtVisit': 'Preguntar al farmacéutico en mi visita',
+  'vaccines.talk.legend': '¿Hay algo que quiera hablar con el farmacéutico? (opcional)',
+  'vaccines.talk.sideEffects': 'Efectos secundarios',
+  'vaccines.talk.cost': 'Costo',
+  'vaccines.talk.notSureNeed': 'No estoy seguro de necesitarla',
+  'vaccines.talk.other': 'Otra cosa',
+  'vaccines.checklist': '¿No sabe si la necesita? Lea esta breve lista (en inglés).',
+  'vaccines.pharmacistPicks': 'El farmacéutico elegirá una de estas:',
+  'summary.vaccines.ask': 'Preguntar en la visita: {vaccines}',
+  'product.mflusiva.details': 'Vacuna de ARNm contra la gripe para adultos de 50 años o más.',
+  'product.mnexspike.details':
+    'Vacuna de ARNm contra el COVID-19 de Moderna, de dosis más baja. Para mayores de 65 años, y de 12 a 64 con una condición de alto riesgo.',
+  'product.abrysvo-pregnancy.details':
+    'Una dosis durante el embarazo, semanas 32 a 36, para proteger al recién nacido. A partir de los 18 años.',
+  'insurance.coverage':
+    '{pharmacy} revisará la cobertura y se comunicará con usted sobre cualquier costo antes de la visita.',
+  'insurance.privacy': 'Solo {pharmacy} ve estas respuestas.',
+  'insurance.binHint': 'También llamado BIN. 6 dígitos.',
+  'insurance.rxNotShown': 'Mi tarjeta no los muestra',
+  'insurance.whereFind': '¿Dónde los encuentro?',
+  'insurance.sampleCard':
+    'Tarjeta de farmacia de ejemplo. Están marcados con un círculo el número de miembro, RxBIN, RxPCN y RxGrp.',
+  'insurance.sampleMedicare':
+    'Tarjeta de Medicare de ejemplo. El número de Medicare está marcado con un círculo.',
+  'insurance.sample.plan': 'PLAN DE SALUD DE EJEMPLO',
+  'insurance.sample.name': 'ALEX EJEMPLO',
+  'insurance.sample.member': 'N.º de miembro',
+  'insurance.sample.medicare': 'SEGURO DE SALUD MEDICARE',
+  'insurance.sample.medicareNumber': 'Número de Medicare',
+  'insurance.medicareWhere': '¿Dónde está el número de Medicare?',
+  'insurance.ssnHint': 'Algunos planes de seguro usan estos dígitos para encontrar el registro.',
+  'insurance.photoUnusable':
+    'Esta foto es difícil de leer. Tómela de nuevo con buena luz y con toda la tarjeta dentro del marco.',
+  'partD.legend':
+    '¿El paciente tiene una tarjeta de plan de medicamentos de Medicare (Parte D) o de Medicare Advantage?',
+  'partD.hint':
+    'Medicare paga las vacunas contra la culebrilla, el VRS y Tdap a través de un plan de medicamentos, no con la tarjeta roja, blanca y azul.',
+  'partD.planName': 'Nombre del plan de medicamentos',
+  'partD.noPlan':
+    'Si {pharmacy} no puede facturar una vacuna a su seguro, {pharmacy} se comunicará con usted antes de su visita.',
+  'vfc.note':
+    'Las vacunas para niños con Medicaid o sin seguro son gratuitas a través del programa Vacunas para Niños, en consultorios médicos y departamentos de salud locales. Esta farmacia no participa en el programa por ahora.',
+  'vfc.continue': 'Entiendo, y deseo continuar y pagar en la clínica',
+  'error.rxBin':
+    'El RxBIN tiene 6 dígitos. Revise el número en la tarjeta, o elija "Mi tarjeta no los muestra".',
+  'error.partD': 'Elija Sí, No o No estoy seguro.',
+  'error.vfc': 'Elija esta opción para continuar.',
+  'extras.health.reassure':
+    'Responder que sí no significa necesariamente que no pueda vacunarse. Si una pregunta no está clara, el farmacéutico se la explicará.',
+  'extras.health.reassure.child':
+    'Responder que sí no significa necesariamente que {name} no pueda vacunarse. El farmacéutico puede hacer algunas preguntas más.',
+  'extras.health.privacy': 'Solo {pharmacy} ve estas respuestas.',
+  'extras.health.allergy': '¿A qué es la alergia y qué pasó?',
+  'extras.health.reaction': 'Describa la reacción (opcional).',
+  'extras.health.reactionNote': 'El farmacéutico hablará con usted sobre esto antes de la vacuna.',
+  'extras.health.savedOne':
+    'Guardado. Respondió Sí o No estoy seguro a 1 pregunta. El farmacéutico la revisará con usted.',
+  'error.healthUnanswered': 'Responda cada pregunta. Si no está seguro, elija "No estoy seguro".',
+  'extras.ethnicity': '¿Es usted hispano o latino? (opcional)',
+  'extras.ethnicity.other': '¿{name} es hispano o latino? (opcional)',
+  'ethnicity.hispanic': 'Hispano o latino',
+  'ethnicity.notHispanic': 'No hispano ni latino',
+  'ethnicity.preferNot': 'Prefiero no decirlo',
+  'extras.address.required': 'Obligatoria, porque se facturará al seguro.',
+  'extras.address.choose': 'Elija un estado',
+  'error.zip': 'Escriba un código postal de 5 dígitos.',
+  'error.street': 'Escriba la dirección.',
+  'error.city': 'Escriba la ciudad.',
+  'error.state': 'Elija el estado.',
+  'error.address': 'Añada la dirección. Es obligatoria porque se facturará al seguro.',
+  'extras.reminders.legend': '¿Cómo le recordamos la visita?',
+  'extras.reminder.email': 'Correo electrónico',
+  'extras.reminder.text': 'Mensaje de texto',
+  'extras.reminder.both': 'Texto y correo electrónico',
+  'extras.reminder.none': 'Sin recordatorios',
+  'extras.reminder.emailTo': 'Los recordatorios por correo se envían a {email}.',
+  'extras.reminder.textConsent':
+    review('Al elegir texto, acepta recibir mensajes de texto de {pharmacy} sobre la visita de vacunación en {facility}, enviados al {phone}. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para dejar de recibirlos o HELP para obtener ayuda. Aceptar no es necesario para vacunarse.'),
+  'extras.reminder.noPhone':
+    'Escriba arriba un número de teléfono para los recordatorios por texto.',
+  'household.sameAddress': 'La misma dirección que {name}',
+  'household.samePhone': 'El mismo teléfono que {name}',
+  'household.samePlan': 'El mismo plan que {name}',
+  'household.samePlanHint':
+    'Revise cada dato con la tarjeta de esta persona y cambie lo que sea distinto, como el número de miembro.',
+  'health.adult.q1': review('¿Se siente mal hoy?'),
+  'health.adult.q2':
+    review('¿Es alérgico a algún medicamento, alimento, látex o componente de una vacuna?'),
+  'health.adult.q3': review('¿Alguna vez tuvo una reacción grave después de una vacuna?'),
+  'health.adult.q4':
+    review('¿Tiene una enfermedad crónica del corazón, los pulmones, los riñones o del metabolismo (como diabetes), asma, un trastorno de la sangre, no tiene bazo, tiene un implante coclear o una fuga de líquido cefalorraquídeo? ¿Toma aspirina todos los días?'),
+  'health.adult.q5':
+    review('¿Tiene cáncer, leucemia, VIH/sida u otro problema del sistema inmunitario?'),
+  'health.adult.q6':
+    review('¿Alguno de sus padres o hermanos tiene un problema del sistema inmunitario?'),
+  'health.adult.q7':
+    review('En los últimos 6 meses, ¿ha tomado medicamentos que debilitan el sistema inmunitario (como esteroides, medicamentos contra el cáncer o algunos para la artritis, la enfermedad de Crohn o la psoriasis), o recibió radioterapia?'),
+  'health.adult.q8':
+    review('¿Ha tenido una convulsión, o un problema del cerebro o de otra parte del sistema nervioso?'),
+  'health.adult.q9':
+    review('¿Alguna vez tuvo inflamación del corazón (miocarditis o pericarditis), o MIS-A o MIS-C después del COVID-19?'),
+  'health.adult.q10':
+    review('En el último año, ¿recibió inmunoglobulina, sangre o productos de la sangre, o un medicamento antiviral?'),
+  'health.adult.q11': review('¿Está embarazada?'),
+  'health.adult.q12': review('¿Recibió alguna vacuna en las últimas 4 semanas?'),
+  'health.adult.q13':
+    review('¿Alguna vez se sintió mareado o se desmayó antes, durante o después de una inyección?'),
+  'health.adult.q14': review('¿Siente nervios por recibir una inyección hoy?'),
+  'health.adult.q1.other': review('¿{name} se siente mal hoy?'),
+  'health.adult.q2.other':
+    review('¿{name} es alérgico a algún medicamento, alimento, látex o componente de una vacuna?'),
+  'health.adult.q3.other':
+    review('¿{name} alguna vez tuvo una reacción grave después de una vacuna?'),
+  'health.adult.q4.other':
+    review('¿{name} tiene una enfermedad crónica del corazón, los pulmones, los riñones o del metabolismo (como diabetes), asma, un trastorno de la sangre, no tiene bazo, tiene un implante coclear o una fuga de líquido cefalorraquídeo? ¿{name} toma aspirina todos los días?'),
+  'health.adult.q5.other':
+    review('¿{name} tiene cáncer, leucemia, VIH/sida u otro problema del sistema inmunitario?'),
+  'health.adult.q6.other':
+    review('¿Alguno de los padres o hermanos de {name} tiene un problema del sistema inmunitario?'),
+  'health.adult.q7.other':
+    review('En los últimos 6 meses, ¿{name} tomó medicamentos que debilitan el sistema inmunitario (como esteroides, medicamentos contra el cáncer o algunos para la artritis, la enfermedad de Crohn o la psoriasis), o recibió radioterapia?'),
+  'health.adult.q8.other':
+    review('¿{name} ha tenido una convulsión, o un problema del cerebro o de otra parte del sistema nervioso?'),
+  'health.adult.q9.other':
+    review('¿{name} alguna vez tuvo inflamación del corazón (miocarditis o pericarditis), o MIS-A o MIS-C después del COVID-19?'),
+  'health.adult.q10.other':
+    review('En el último año, ¿{name} recibió inmunoglobulina, sangre o productos de la sangre, o un medicamento antiviral?'),
+  'health.adult.q11.other': review('¿{name} está embarazada?'),
+  'health.adult.q12.other': review('¿{name} recibió alguna vacuna en las últimas 4 semanas?'),
+  'health.adult.q13.other':
+    review('¿{name} alguna vez se sintió mareado o se desmayó antes, durante o después de una inyección?'),
+  'health.adult.q14.other': review('¿{name} siente nervios por recibir una inyección hoy?'),
+  'health.child.q1': review('¿{name} se siente mal hoy?'),
+  'health.child.q2':
+    review('¿{name} es alérgico a algún medicamento, alimento, látex o componente de una vacuna?'),
+  'health.child.q3': review('¿{name} alguna vez tuvo una reacción grave después de una vacuna?'),
+  'health.child.q4':
+    review('¿{name} tiene una condición crónica del corazón, los pulmones (incluida el asma), los riñones, el hígado, el sistema nervioso, del metabolismo o de la sangre, no tiene bazo, tiene un implante coclear o una fuga de líquido cefalorraquídeo? ¿{name} toma aspirina o un salicilato con regularidad?'),
+  'health.child.q5':
+    review('En los últimos 12 meses, ¿un médico o enfermero dijo que {name} tenía sibilancias o asma?'),
+  'health.child.q6':
+    review('¿Alguna vez le dijeron a {name} que tuvo invaginación intestinal (un tipo de obstrucción del intestino)?'),
+  'health.child.q7':
+    review('¿{name}, un hermano o hermana, o uno de sus padres ha tenido alguna vez una convulsión? ¿{name} ha tenido un problema del cerebro o de otra parte del sistema nervioso?'),
+  'health.child.q8':
+    review('¿{name} alguna vez tuvo inflamación del corazón (miocarditis o pericarditis), o MIS-C después del COVID-19?'),
+  'health.child.q9':
+    review('¿{name} tiene un problema del sistema inmunitario, como cáncer, leucemia o VIH/sida?'),
+  'health.child.q10':
+    review('En los últimos 6 meses, ¿{name} tomó medicamentos que debilitan el sistema inmunitario (como esteroides, medicamentos contra el cáncer o algunos para la artritis, la enfermedad de Crohn o la psoriasis), o recibió radioterapia?'),
+  'health.child.q11':
+    review('¿Alguno de los padres o hermanos de {name} tiene un problema del sistema inmunitario?'),
+  'health.child.q12':
+    review('En el último año, ¿{name} recibió inmunoglobulina, sangre o productos de la sangre, o un medicamento antiviral?'),
+  'health.child.q13': review('¿{name} está embarazada?'),
+  'health.child.q14': review('¿{name} recibió alguna vacuna en las últimas 4 semanas?'),
+  'health.child.q15':
+    review('¿{name} alguna vez se sintió mareado o se desmayó antes, durante o después de una inyección?'),
+  'health.child.q16': review('¿{name} siente nervios por recibir una inyección hoy?'),
+  'sign.vis.title': 'Hojas de información sobre vacunas',
+  'sign.vis.lead':
+    'Cada vacuna viene con una hoja de una página de los CDC. Explica contra qué protege la vacuna, quién debe recibirla y los posibles efectos secundarios. Lea las hojas ahora o pida una copia impresa en la clínica.',
+  'sign.vis.edition': 'Edición del {date}',
+  'sign.vis.pcv': 'Neumocócica conjugada',
+  'sign.vis.ppsv': 'Neumocócica de polisacáridos',
+  'sign.vis.english': 'Inglés',
+  'sign.box1.self':
+    review('Acepto recibir las vacunas que el farmacéutico y yo elijamos, aplicadas por {pharmacy} en {facility}.'),
+  'sign.box1.other':
+    review('Acepto que {patient} reciba las vacunas que el farmacéutico y yo elijamos, aplicadas por {pharmacy} en {facility}.'),
+  'sign.billing.self':
+    review('Autorizo a {pharmacy} a facturar a mi seguro o a Medicare, y el farmacéutico me informará antes de cualquier costo.'),
+  'sign.billing.other':
+    review('Autorizo a {pharmacy} a facturar al seguro o a Medicare de {patient}, y el farmacéutico me informará antes de cualquier costo.'),
+  'sign.changeMind': review('Puedo cambiar de opinión en cualquier momento.'),
+  'sign.role.parent': 'padre o madre',
+  'sign.role.guardian': 'tutor legal',
+  'sign.role.representative': 'representante legal',
+  'sign.box2': review('Leí y acepto los Términos de uso y el Aviso de privacidad de The One Care.'),
+  'sign.terms': 'Términos de uso',
+  'sign.privacy': 'Aviso de privacidad (Trust Center)',
+  'sign.esign':
+    review('Acepto que marcar estas casillas y escribir mi nombre cuenta como mi firma.'),
+  'sign.expect':
+    'Qué esperar después de la vacuna: es común tener el brazo adolorido, cansancio o un poco de fiebre por uno o dos días. Llame al 911 si tiene dificultad para respirar o hinchazón en la cara o la garganta.',
+  'error.signerMismatch':
+    'Este no es el nombre registrado de quien firma ({name}). Si firma otra persona, elíjala en "¿Quién firma?".',
+  'done.bring.title': 'Qué traer',
+  'done.bring.id': 'Identificación con foto',
+  'done.bring.cards': 'Tarjetas del seguro y de Medicare',
+  'done.bring.top': 'Una blusa o camisa de manga corta o holgada',
+  'done.change':
+    '¿Necesita cancelar o cambiar? Llame a {pharmacy} al {phone} e indique el número de confirmación {id}.',
+  'done.afterShots':
+    'Después de las vacunas: qué esperar y cuándo pedir ayuda (hoja de 1 página, en inglés)',
+  'done.decided': 'Puede añadirlas en cualquier momento, o preguntarnos en su visita: {vaccines}.',
+  'done.family': 'Añadir a otro familiar',
+  'done.calendar.for': 'Para: {name}',
+  'done.calendar.vaccines': 'Vacunas: {vaccines}',
+  'done.calendar.confirmation': 'Número de confirmación: {id}',
+  'done.calendar.phone': 'Teléfono de la farmacia: {phone}',
+  'done.calendar.bring':
+    'Qué traer: identificación con foto, tarjetas del seguro y de Medicare, una prenda de manga corta o holgada.',
+  'done.calendar.alarm': 'Clínica de vacunación mañana',
+
+  'race.label': 'Raza',
+  'ethnicity.label': 'Etnia',
+
+  'suggest.didYouMean': '¿Quiso decir {value}?',
+  'suggest.replace': 'Reemplazar',
+  'suggest.replaceWith': 'Reemplazar por {value}',
+  'vaccines.notSureNote':
+    'El farmacéutico revisará el historial de {name} y verá en la visita qué vacunas necesita {name}. Para elegir vacunas usted, desmarque esta opción.',
+  'vaccines.notSureNote.self':
+    'El farmacéutico revisará su historial y verá con usted en la visita qué vacunas necesita. Para elegir vacunas usted, desmarque esta opción.',
+  'extras.health.newOne': 'Hay 1 pregunta nueva sin responder, porque cambiaron las vacunas.',
+  'extras.health.newSome':
+    'Hay {count} preguntas nuevas sin responder, porque cambiaron las vacunas.',
+  'extras.health.answerNew': 'Responder las preguntas nuevas',
+  'insurance.readTitle': 'Datos de la tarjeta',
+  'insurance.readCheck':
+    'Los completamos con las fotos. Compare cada dato con la tarjeta y corrija lo que no esté bien.',
+  'insurance.notRead':
+    'No pudimos leer los datos de la tarjeta en esta foto. No pasa nada: la farmacia los leerá en las fotos. También puede escribirlos.',
+  'insurance.sampleTry': 'Demostración: probar con una tarjeta de muestra',
+  'sign.whoHint': 'Solo {name}, o su tutor legal o representante, puede firmar por un adulto.',
+  'sign.who.me': 'Yo',
+  'sign.who.patient.self': 'Soy {patient}',
+  'sign.who.patientSub.self': 'Firmo por mí',
+  'sign.who.patient': '{patient} va a firmar',
+  'sign.who.patientSub': '{name} lo lee y lo firma',
+  'sign.who.guardian.self': 'Soy el tutor legal o representante de {name}',
+  'sign.who.guardian': '{helper}, como tutor legal o representante de {name}',
+  'sign.who.guardianSub': 'Firma por {name}',
+  'sign.handOver': 'Entregue el dispositivo a {name}. Solo {name} puede firmar por sí mismo.',
+  'sign.notGuardian':
+    'Solo un tutor legal o representante puede firmar por {name}. En Sus datos usted es {relationship} de {name}.',
+  'sign.changeRelationship': 'Cambiar su relación',
+  'sign.yourDetailsLead': 'Como firma por {name}, agregue sus datos.',
+  'sign.minorSigner': '{helper} firma como {role} de {name}.',
+  'sign.minorSignerNoName': 'Firma el padre, la madre o el tutor legal de {name}.',
+  'sign.minorWho':
+    'Para un paciente menor de 18 años, solo puede firmar el padre, la madre o el tutor legal. Esto viene de Sus datos.',
+  'sign.changeDetails': 'Cambiar sus datos',
+  'sign.signerName.patient': '{name}: escriba su nombre completo para firmar',
+  'sign.method': 'Cómo firmar',
+  'sign.method.typed': 'Escribir',
+  'sign.method.drawn': 'Dibujar',
+  'sign.need.title': 'Para inscribirse, por favor:',
+  'sign.need.sections': 'Termine estas secciones: {sections}.',
+  'sign.need.who': 'Elija quién firma.',
+  'sign.need.guardian':
+    'Pida a {name} que firme, o cambie su relación a tutor legal o representante.',
+  'sign.need.yourDetails': 'Complete sus datos arriba.',
+  'sign.need.name': 'Escriba el nombre exactamente como {name}.',
+  'sign.need.drawing': 'Dibuje su firma en el recuadro.',
+  'sign.need.boxes': 'Marque las dos casillas.',
+  'sign.esign.drawn':
+    review('Acepto que marcar estas casillas, escribir mi nombre y dibujar mi firma cuenta como mi firma.'),
+  'sign.identity.self':
+    review('Confirmo que soy {patient}, la persona nombrada en este formulario, y que la información que di es verdadera y completa según mi leal saber.'),
+  'sign.identity.other':
+    review('Confirmo que soy {helper}, que soy {role} de {patient} y que tengo la autoridad legal para dar el consentimiento por {patient}. La información que di es verdadera y completa según mi leal saber.'),
+
+  'sign.yourNameBlank': '(su nombre)',
+
+  'sign.visShown':
+    review('Recibí la hoja informativa de cada vacuna indicada arriba, con su fecha de edición, y puedo hacer preguntas antes.'),
+  'sign.visLater':
+    review('Recibiré la hoja informativa de cada vacuna en la clínica y puedo hacer preguntas antes.'),
+
+  'patient.preferredHint': '¿Cómo debemos llamarle? Por ejemplo, "Pepe" para José.',
+  'patient.preferredHint.self': '¿Cómo debemos llamarle? Por ejemplo, "Pepe" para José.',
+  'dob.hint': 'Por ejemplo: marzo, 5, 1950',
+
+  'summary.extras.healthNewOne': 'Preguntas de salud: 1 pregunta nueva por responder',
+  'summary.extras.healthNewSome': 'Preguntas de salud: {count} preguntas nuevas por responder',
+
+  'done.calendar.bringNoCards':
+    'Qué traer: identificación con foto, una prenda de manga corta o holgada.',
 };

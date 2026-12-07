@@ -24,7 +24,7 @@ describe('signupReducer', () => {
     const found = run(emptyState({ forWhom: 'other' }), lookupFound);
     expect(found.draft.lookup).toMatchObject({ status: 'found', confirmed: false });
     expect(found.draft.patient.recordId).toBeNull();
-    expect(found.statuses).toHaveLength(16);
+    expect(found.statuses).toHaveLength(17);
 
     const confirmed = run(found, { type: 'lookup/confirm' });
     expect(confirmed.draft.lookup.confirmed).toBe(true);
@@ -89,10 +89,12 @@ describe('signupReducer', () => {
     expect(state.draft.vaccines.selections.map((item) => item.vaccineId)).toEqual(['flu']);
   });
 
-  it('"not sure" clears nothing', () => {
+  it('"not sure" clears the picks: the pharmacist goes through it at the clinic', () => {
     const state = run(referenceState(), { type: 'vaccines/notSure', notSure: true });
     expect(state.draft.vaccines.notSure).toBe(true);
-    expect(state.draft.vaccines.selections).toHaveLength(3);
+    expect(state.draft.vaccines.selections).toEqual([]);
+    const unticked = run(state, { type: 'vaccines/notSure', notSure: false });
+    expect(unticked.draft.vaccines.notSure).toBe(false);
   });
 
   it('Continue marks the section and moves to the next one in the list', () => {
@@ -117,18 +119,32 @@ describe('signupReducer', () => {
     expect(continued.draft.extras.skipped).toBe(false);
   });
 
-  it('health answers start as No and count as answered only once saved', () => {
-    const state = run(emptyState(), { type: 'extras/answer', index: 1, answer: 'yes' }, {
-      type: 'extras/answer',
-      index: 13,
-      answer: 'notSure',
+  it('health answers start blank and are written only when saved', () => {
+    const empty = emptyState();
+    expect(empty.draft.extras.health).toEqual({ saved: false, answers: {}, allergy: '', reaction: '' });
+    const state = run(empty, {
+      type: 'extras/saveHealth',
+      health: { answers: { a1: 'no', a2: 'yes' }, allergy: 'Penicillin, a rash', reaction: '' },
     });
-    expect(state.draft.extras.health.answers[0]).toBe('no');
-    expect(state.draft.extras.health.answers[1]).toBe('yes');
-    expect(state.draft.extras.health.answers[13]).toBe('notSure');
-    expect(state.draft.extras.health.saved).toBe(false);
-    expect(run(state, { type: 'extras/answer', index: 14, answer: 'yes' })).toBe(state);
-    expect(run(state, { type: 'extras/saveHealth' }).draft.extras.health.saved).toBe(true);
+    expect(state.draft.extras.health).toEqual({
+      saved: true,
+      answers: { a1: 'no', a2: 'yes' },
+      allergy: 'Penicillin, a rash',
+      reaction: '',
+    });
+  });
+
+  it('a vaccine picked replaces "Not today" or "Ask at my visit" for it', () => {
+    const state = run(
+      emptyState(),
+      { type: 'vaccines/decide', vaccineId: 'flu', decision: 'notToday' },
+      { type: 'vaccines/talk', vaccineId: 'flu', topics: ['cost'] },
+    );
+    expect(state.draft.vaccines.decisions).toEqual({ flu: 'notToday' });
+    expect(state.draft.vaccines.talkAbout).toEqual({ flu: ['cost'] });
+    const picked = run(state, { type: 'vaccines/select', vaccineId: 'flu', selected: true });
+    expect(picked.draft.vaccines.decisions).toEqual({});
+    expect(picked.draft.vaccines.talkAbout).toEqual({});
   });
 
   it('updates helper, insurance, card fields, extras and sign by patch', () => {
@@ -137,14 +153,14 @@ describe('signupReducer', () => {
       { type: 'helper/update', patch: { relationship: 'other', relationshipOther: 'Neighbor' } },
       { type: 'insurance/update', patch: { kind: 'other', entry: 'manual' } },
       { type: 'insurance/card', patch: { company: 'Sample Health Plan' } },
-      { type: 'extras/update', patch: { reminderEmail: 'maria@example.com' } },
+      { type: 'extras/update', patch: { reminder: 'both' } },
       { type: 'sign/update', patch: { pharmacyConsent: true } },
       { type: 'section/open', section: 'insurance' },
     );
     expect(state.draft.helper.relationshipOther).toBe('Neighbor');
     expect(state.draft.insurance).toMatchObject({ kind: 'other', entry: 'manual' });
     expect(state.draft.insurance.card).toMatchObject({ company: 'Sample Health Plan', memberId: '' });
-    expect(state.draft.extras.reminderEmail).toBe('maria@example.com');
+    expect(state.draft.extras.reminder).toBe('both');
     expect(state.draft.sign).toMatchObject({ pharmacyConsent: true, onecareConsent: false });
     expect(state.draft.currentSection).toBe('insurance');
   });
@@ -152,12 +168,13 @@ describe('signupReducer', () => {
   it('submitting stores the signature and lands on Done', () => {
     const signature = {
       signerName: 'Ana Lopez',
-      signerRole: 'helper' as const,
-      method: 'typed' as const,
-      drawing: null,
-      signedAt: '2026-11-14T12:00:00.000Z',
-      consentVersion: 'draft-2026-11',
-      userAgent: 'test',
+        signerRole: 'helper' as const, method: 'typed' as const, drawing: null,
+        signedAt: '2026-11-14T12:00:00.000Z',
+        consentVersion: 'draft-2026-12',
+        consentText: 'I confirm.',
+        termsVersion: 'terms-2026-08-08',
+        vis: [],
+        userAgent: 'test',
     };
     const state = run(referenceState(), { type: 'submitted', signature, confirmationId: 'OC-MOCK-0001' });
     expect(state.draft.signature).toEqual(signature);
@@ -174,7 +191,23 @@ describe('signupReducer', () => {
     expect(state.draft.patient.firstName).toBe('');
     expect(state.draft.insurance.medicareNumber).toBe('');
     expect(state.draft.helper).toEqual(before.draft.helper);
+    // The helper confirms they are still the same person before the details are used.
+    expect(state.draft.helperReuse).toBe('ask');
+    expect(state.draft.household).toBeNull();
     expect(state.clinic).toEqual(before.clinic);
+  });
+
+  it('"Add another family member" offers the address and plan to copy, never Medicare numbers', () => {
+    const before = referenceState();
+    const state = run(before, { type: 'draft/another', id: 'draft-next', family: true });
+    expect(state.draft.household).toEqual({
+      name: 'Maria Lopez',
+      address: before.draft.extras.address,
+      phone: '',
+      card: null,
+    });
+    expect(state.draft.patient.email).toBe('ana.lopez@example.com');
+    expect(state.draft.insurance.medicareNumber).toBe('');
   });
 
   it('restores a draft and loads the clinic', () => {

@@ -9,6 +9,8 @@ interface VaccineRowProps {
   status: ChipTone;
   /** Chip text, for example "Due now" or "Had it · Sep 2024". */
   statusLabel: string;
+  /** One line under the name: why it is recommended, or what the pharmacist will check. */
+  line?: ReactNode;
   selected: boolean;
   onSelectedChange: (selected: boolean) => void;
   expanded: boolean;
@@ -17,6 +19,8 @@ interface VaccineRowProps {
   pick?: ReactNode;
   /** Reminder shown while selected, for example the "had it" warning with Keep it / Remove. */
   reminder?: ReactNode;
+  /** Shown while not selected, for example "Not today" / "Ask the pharmacist at my visit". */
+  unselected?: ReactNode;
   /** Id of the checkbox, so focus can return to it. */
   checkboxId?: string;
   /** Details shown when expanded: last dose, product choice, the three folded rows. */
@@ -32,12 +36,14 @@ export function VaccineRow({
   name,
   status,
   statusLabel,
+  line,
   selected,
   onSelectedChange,
   expanded,
   onExpandedChange,
   pick,
   reminder,
+  unselected,
   checkboxId,
   children,
 }: VaccineRowProps) {
@@ -57,6 +63,7 @@ export function VaccineRow({
           <span className="oc-vax__text">
             <span className="oc-vax__name">{name}</span>
             <Chip tone={status}>{statusLabel}</Chip>
+            {line ? <span className="oc-vax__line">{line}</span> : null}
           </span>
         </label>
         <button
@@ -72,6 +79,7 @@ export function VaccineRow({
       </div>
       {selected && !expanded && pick ? <p className="oc-vax__pick">{pick}</p> : null}
       {selected && reminder ? <div className="oc-vax__body">{reminder}</div> : null}
+      {!selected && unselected ? <div className="oc-vax__body">{unselected}</div> : null}
       {expanded ? (
         <div className="oc-vax__body" id={bodyId}>
           {children}

@@ -25,7 +25,8 @@ const SECRETS = {
   backImage: 'data:image/png;base64,SECRETBACK',
   sex: 'SECRET-SEX',
   race: 'SECRET-RACE',
-  drawing: 'data:image/png;base64,SECRETDRAWING',
+  ethnicity: 'SECRET-ETHNICITY',
+  allergy: 'SECRET-ALLERGY',
   userAgent: 'SECRET-USER-AGENT',
   consentVersion: 'SECRET-CONSENT-VERSION',
 };
@@ -33,9 +34,9 @@ const SECRETS = {
 /** Property names that must never appear anywhere in the stored JSON. */
 const FORBIDDEN_KEYS = [
   'ssnLast4', 'medicareNumber', 'insurance', 'card', 'company', 'planName', 'bin', 'pcn',
-  'memberId', 'groupId', 'frontImage', 'backImage', 'checkFields',
-  'health', 'answers', 'sex', 'race', 'extras',
-  'sign', 'signature', 'signerName', 'signerRole', 'drawing', 'agreeTyped',
+  'memberId', 'groupId', 'frontImage', 'backImage', 'checkFields', 'readFields',
+  'health', 'answers', 'allergy', 'reaction', 'sex', 'race', 'ethnicity', 'extras',
+  'sign', 'signature', 'signerName', 'signerRole', 'consentText', 'vis', 'partD', 'household',
   'pharmacyConsent', 'onecareConsent', 'userAgent', 'consentVersion',
   'lookup', 'record', 'recordId', 'patientId', 'confirmationId',
 ];
@@ -63,25 +64,28 @@ function draftFullOfSecrets(): SignupDraft {
       backImage: SECRETS.backImage,
       entry: 'photo',
       checkFields: ['groupId'],
+      readFields: ['groupId'],
+      rxNotShown: false,
+      partD: { has: 'yes', planName: SECRETS.planName, memberId: SECRETS.memberId, bin: SECRETS.bin, pcn: SECRETS.pcn },
+      vfcContinue: false,
     },
     extras: {
       ...draft.extras,
-      health: { saved: true, answers: draft.extras.health.answers.map(() => 'yes' as const) },
-      race: SECRETS.race,
+      health: { saved: true, answers: { a1: 'yes', a2: 'yes' }, allergy: SECRETS.allergy, reaction: SECRETS.allergy },
+      race: [SECRETS.race],
+      ethnicity: SECRETS.ethnicity,
       phone: '(313) 555-0100',
-      remindByEmail: true,
-      remindByText: true,
-      reminderPhone: '(313) 555-0199',
-      reminderEmail: 'maria@example.com',
+      reminder: 'both',
     },
-    sign: { ...draft.sign, method: 'drawn', drawing: SECRETS.drawing },
+    household: { name: 'SECRET-HOUSEHOLD', address: null, phone: '', card: { ...draft.insurance.card, memberId: SECRETS.memberId } },
     signature: {
       signerName: 'Ana Lopez',
-      signerRole: 'helper',
-      method: 'drawn',
-      drawing: SECRETS.drawing,
+      signerRole: 'helper', method: 'typed', drawing: null,
       signedAt: T0.toISOString(),
       consentVersion: SECRETS.consentVersion,
+      consentText: SECRETS.consentVersion,
+      termsVersion: SECRETS.consentVersion,
+      vis: [],
       userAgent: SECRETS.userAgent,
     },
     confirmationId: 'OC-MOCK-0001',
@@ -155,8 +159,8 @@ describe('device memory: what is stored', () => {
     ]);
     expect(Object.keys(stored.patients[0]).sort()).toEqual([
       'address', 'clinicToken', 'confirmed', 'currentSection', 'dob', 'email', 'emailOwner',
-      'firstName', 'forWhom', 'id', 'lastName', 'phone', 'preferredName', 'remindByEmail',
-      'remindByText', 'reminderEmail', 'reminderPhone', 'savedAt', 'submitted', 'vaccines',
+      'firstName', 'forWhom', 'id', 'lastName', 'phone', 'preferredName', 'reminder',
+      'savedAt', 'submitted', 'vaccines',
     ]);
     expect(stored.patients[0]).toMatchObject({
       firstName: 'Maria',
@@ -166,11 +170,23 @@ describe('device memory: what is stored', () => {
       submitted: true,
       email: 'ana.lopez@example.com',
       phone: '(313) 555-0100',
-      remindByText: true,
-      reminderPhone: '(313) 555-0199',
+      reminder: 'both',
       address: { kind: 'entered', street: '1420 Maple St', zip: '48104' },
     });
     expect(stored.patients[0].vaccines.selections).toHaveLength(3);
+  });
+
+  it('saves nothing until the person chooses to, and removes a draft when they choose not to', () => {
+    const { memory, raw } = setup();
+    const { draft } = referenceState();
+    memory.saveDraft({ ...draft, saveOnDevice: null });
+    memory.saveDraft({ ...draft, saveOnDevice: false });
+    expect(raw()).toBe('');
+
+    memory.saveDraft(draft);
+    expect(memory.hasSaved()).toBe(true);
+    memory.forgetDraft(draft.id);
+    expect(memory.read().patients).toEqual([]);
   });
 
   it('does not store an address that is only on file at the pharmacy', () => {
@@ -248,17 +264,18 @@ describe('device memory: continue, expire, forget', () => {
     expect(draft.currentSection).toBe('insurance');
     // Insurance and the optional details lost their content, so they are not done any more.
     expect(draft.confirmed).toEqual(['patient', 'helper', 'vaccines']);
-    expect(draft.extras.reminderEmail).toBe('maria@example.com');
-    expect(draft.extras.remindByEmail).toBe(true);
+    expect(draft.extras.reminder).toBe('both');
+    expect(draft.restored).toBe(true);
     expect(draft.patient.email).toBe('ana.lopez@example.com');
 
     expect(draft.insurance.has).toBeNull();
     expect(draft.insurance.kind).toBeNull();
     expect(draft.insurance.medicareNumber).toBe('');
-    expect(draft.extras.health).toEqual({ saved: false, answers: Array(14).fill('no') });
+    expect(draft.extras.health).toEqual({ saved: false, answers: {}, allergy: '', reaction: '' });
     expect(draft.patient.sex).toBeNull();
-    expect(draft.extras.race).toBeNull();
-    expect(draft.sign.drawing).toBeNull();
+    expect(draft.extras.race).toEqual([]);
+    expect(draft.extras.ethnicity).toBeNull();
+    expect(draft.sign.signerName).toBe('');
     expect(draft.signature).toBeNull();
     expect(draft.lookup.status).toBe('idle');
     expect(JSON.stringify(draft)).not.toContain('SECRET');

@@ -1,19 +1,21 @@
 import { useState } from 'react';
-import { Button, Card, ReviewList } from '../components';
+import { Button, Card, ReviewList, useSubHeading } from '../components';
+import { HANDOUTS } from '../data/vaccineInfo';
 import { getVaccine } from '../data/vaccines';
-import { HEALTH_QUESTION_KEYS } from '../data/healthQuestions';
 import { useI18n, type StringKey } from '../i18n';
-import { buildCalendarFile, patientCallName, stillOpen, useSignup } from '../state';
-import type { ExtrasItem, SignupDraft } from '../types';
+import { buildCalendarFile, fieldRules, patientCallName, patientFullName, stillOpen, useSignup } from '../state';
+import type { ExtrasItem, SignupDraft, VaccineId } from '../types';
 import { focusSoon } from './focusSoon';
 import { useClinicText } from './useClinicText';
+import { NewTabLink, VisList } from './VisList';
 
 const OPEN_ROWS: Record<ExtrasItem, { label: StringKey; value: StringKey }> = {
   health: { label: 'extras.health.title', value: 'done.open.health' },
-  more: { label: 'done.open.moreLabel', value: 'done.open.more' },
   address: { label: 'patient.review.address', value: 'extras.address.todo' },
-  reminders: { label: 'extras.reminders.title', value: 'done.open.reminders' },
+  reminders: { label: 'extras.reminders.title', value: 'extras.reminder.email' },
 };
+
+const BRING: readonly StringKey[] = ['done.bring.id', 'done.bring.cards', 'done.bring.top'];
 
 /** The vaccines of a sign-up, one per line: "Flu", then the product or "pharmacist will confirm". */
 export function VaccinesRequested({ draft }: { draft: SignupDraft }) {
@@ -61,34 +63,60 @@ interface DoneSectionProps {
 }
 
 /**
- * Done (SPEC 5.8), below the confirmation each shell draws in its own way: add to
- * calendar, sign up another person, what is still open, and the device-memory notice.
+ * Done (SPEC 5.8, Hailey review Dec 2026), below the confirmation each shell draws in its
+ * own way: what to bring, how to cancel or change, the Vaccine Information Statements (and
+ * "After the Shots" for children), add to calendar, add another family member, what is
+ * still open, and the device-memory notice.
  */
 export function DoneSection({ onAnother, onOpenExtras }: DoneSectionProps) {
   const { t } = useI18n();
   const { state, dispatch, memory } = useSignup();
   const clinic = useClinicText();
+  const Heading = useSubHeading();
   const [forgotten, setForgotten] = useState(false);
   const { draft } = state;
   const open = stillOpen(state);
+  const { requiresHelper } = fieldRules(state);
+  const phone = state.clinic?.pharmacy.phone ?? '';
+  const picked = draft.vaccines.selections.map((selection) => selection.vaccineId);
+  const later = (Object.keys(draft.vaccines.decisions) as VaccineId[]).map((id) => t(`vaccine.${id}.short`));
+  const confirmation = draft.confirmationId ?? '';
+  // No cards to bring when the person said there is no insurance. "Not sure" keeps them:
+  // the pharmacist checks the coverage at the clinic.
+  const noCards = draft.insurance.has === 'no';
+  const bring = noCards ? BRING.filter((item) => item !== 'done.bring.cards') : BRING;
+  // "After the Shots" (P4015) is for patients under 18.
+  const afterShots = requiresHelper ? (
+    <p className="oc-small">
+      <NewTabLink href={HANDOUTS.afterShots}>{t('done.afterShots')}</NewTabLink>
+    </p>
+  ) : null;
 
   const addToCalendar = () => {
     if (!state.clinic || !clinic) return;
-    const vaccines = draft.vaccines.selections
-      .map((selection) => t(`vaccine.${selection.vaccineId}.short`))
-      .join(', ');
+    const vaccines = picked.map((id) => t(`vaccine.${id}.short`)).join(', ');
     download(
       'vaccination-clinic.ics',
       buildCalendarFile({
         clinic: state.clinic,
         title: t('done.calendarTitle', { pharmacy: clinic.pharmacy }),
-        description: vaccines
-          ? t('done.calendarVaccines', { name: patientCallName(draft), vaccines })
-          : '',
+        description: [
+          t('done.calendar.for', { name: patientFullName(draft) }),
+          vaccines ? t('done.calendar.vaccines', { vaccines }) : t('done.vaccinesNotSure'),
+          t('done.calendar.confirmation', { id: confirmation }),
+          t('done.calendar.phone', { phone }),
+          noCards ? t('done.calendar.bringNoCards') : t('done.calendar.bring'),
+        ].join('\n'),
+        alarm: t('done.calendar.alarm'),
         uid: draft.confirmationId ?? draft.id,
         now: new Date(),
       }),
     );
+  };
+
+  const another = (family: boolean) => {
+    dispatch({ type: 'draft/another', family });
+    onAnother();
   };
 
   return (
@@ -96,33 +124,52 @@ export function DoneSection({ onAnother, onOpenExtras }: DoneSectionProps) {
       {draft.confirmationId ? (
         <p className="oc-small">{t('done.confirmation', { id: draft.confirmationId })}</p>
       ) : null}
+
+      <Card gap>
+        <Heading className="oc-h2">{t('done.bring.title')}</Heading>
+        <ul className="oc-list">
+          {bring.map((item) => (
+            <li key={item}>{t(item)}</li>
+          ))}
+        </ul>
+        <p className="oc-small">{t('done.change', { pharmacy: clinic?.pharmacy ?? '', phone, id: confirmation })}</p>
+      </Card>
+
+      {picked.length > 0 ? (
+        <Card gap>
+          <Heading className="oc-h2">{t('sign.vis.title')}</Heading>
+          <VisList vaccines={picked} />
+          {afterShots}
+        </Card>
+      ) : (
+        // "Not sure" still ends in shots for a child, so the sheet is still given.
+        afterShots
+      )}
+      {later.length > 0 ? <p className="oc-small">{t('done.decided', { vaccines: later.join(', ') })}</p> : null}
+
       <Button icon="calendar" onClick={addToCalendar}>
         {t('done.calendar')}
       </Button>
-      <Button
-        icon="plus"
-        onClick={() => {
-          dispatch({ type: 'draft/another' });
-          onAnother();
-        }}
-      >
-        {t('done.another')}
+      <Button icon="plus" onClick={() => another(true)}>
+        {t('done.family')}
       </Button>
+      <Button onClick={() => another(false)}>{t('done.another')}</Button>
+
       {open.length > 0 ? (
         <Card gap>
-          <h2 className="oc-h2">{t('done.stillOpen')}</h2>
+          <Heading className="oc-h2">{t('done.stillOpen')}</Heading>
           <p className="oc-small">{t('done.stillOpenText')}</p>
           <ReviewList
             rows={open.map((item) => ({
               id: item,
               label: t(OPEN_ROWS[item].label, { name: patientCallName(draft) }),
-              value: t(OPEN_ROWS[item].value, { total: HEALTH_QUESTION_KEYS.length }),
+              value: t(OPEN_ROWS[item].value),
               onClick: onOpenExtras,
             }))}
           />
         </Card>
       ) : null}
-      {memory.enabled ? (
+      {memory.enabled && draft.saveOnDevice ? (
         <Card>
           {forgotten ? (
             <p className="oc-small" id="done-forgotten" tabIndex={-1}>
@@ -132,7 +179,7 @@ export function DoneSection({ onAnother, onOpenExtras }: DoneSectionProps) {
             <>
               <p className="oc-small">{t('done.saved')}</p>
               <Button
-                variant="link"
+                variant="tertiary"
                 onClick={() => {
                   memory.forget();
                   setForgotten(true);

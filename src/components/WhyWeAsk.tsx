@@ -32,16 +32,12 @@ export interface ReasonItem {
 
 interface ReasonListProps {
   items: readonly ReasonItem[];
-  /** Marks the wording as a draft until OneCare approves it (SPEC 4.2). */
-  draft?: boolean;
 }
 
 /** One reason per field, for the inside of a "Why we ask" row. */
-export function ReasonList({ items, draft = false }: ReasonListProps) {
-  const { t } = useI18n();
+export function ReasonList({ items }: ReasonListProps) {
   return (
     <>
-      {draft ? <p className="oc-small">{t('why.draftNote')}</p> : null}
       <dl className="oc-reasons">
         {items.map((item) => (
           <div className="oc-reasons__item" key={item.field}>

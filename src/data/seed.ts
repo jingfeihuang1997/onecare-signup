@@ -30,6 +30,7 @@ export const SEED_CLINIC: Clinic = {
   time: '10:00',
   timeZone: 'America/Detroit',
   address: '[Clinic address]',
+  facility: '[facility name]',
   offeredVaccines: [...VACCINE_IDS],
   productChoice: null,
 };
@@ -88,13 +89,15 @@ export const SEED_CARD_READINGS: Record<'medicare' | 'other', Record<'front' | '
   medicare: {
     front: {
       side: 'front',
+      found: true,
       fields: { medicareNumber: { value: '1EG4-TE5-MK73', confidence: 0.96 } },
     },
-    back: { side: 'back', fields: {} },
+    back: { side: 'back', found: true, fields: {} },
   },
   other: {
     front: {
       side: 'front',
+      found: true,
       fields: {
         company: { value: 'Sample Health Plan', confidence: 0.97 },
         planName: { value: 'Sample PPO', confidence: 0.91 },
@@ -104,6 +107,7 @@ export const SEED_CARD_READINGS: Record<'medicare' | 'other', Record<'front' | '
     },
     back: {
       side: 'back',
+      found: true,
       fields: {
         bin: { value: '000000', confidence: 0.93 },
         pcn: { value: 'SAMPLE', confidence: 0.61 },

@@ -21,14 +21,14 @@ interface DateOfBirthFieldProps {
 interface Part {
   key: 'day' | 'year';
   label: StringKey;
-  placeholder: StringKey;
   autoComplete: string;
   maxLength: number;
 }
 
+// No placeholder text in the boxes: the example sits under the legend (Dec 4 review).
 const PARTS: readonly Part[] = [
-  { key: 'day', label: 'dob.day', placeholder: 'dob.dayPlaceholder', autoComplete: 'bday-day', maxLength: 2 },
-  { key: 'year', label: 'dob.year', placeholder: 'dob.yearPlaceholder', autoComplete: 'bday-year', maxLength: 4 },
+  { key: 'day', label: 'dob.day', autoComplete: 'bday-day', maxLength: 2 },
+  { key: 'year', label: 'dob.year', autoComplete: 'bday-year', maxLength: 4 },
 ];
 
 const MONTHS = Array.from({ length: 12 }, (_, index) => String(index + 1).padStart(2, '0'));
@@ -48,6 +48,8 @@ export function DateOfBirthField({ value, onChange, legend, error, id, onBlur }:
   const autoId = useId();
   const groupId = id ?? autoId;
   const errorId = `${groupId}-error`;
+  const hintId = `${groupId}-hint`;
+  const describedBy = [hintId, error ? errorId : null].filter(Boolean).join(' ');
   const inputs = useRef<Partial<Record<Part['key'], HTMLInputElement | null>>>({});
 
   const monthNames = useMemo(() => {
@@ -59,12 +61,15 @@ export function DateOfBirthField({ value, onChange, legend, error, id, onBlur }:
     <fieldset
       className={cx('oc-fieldset', Boolean(error) && 'is-invalid')}
       id={groupId}
-      aria-describedby={error ? errorId : undefined}
+      aria-describedby={describedBy}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) onBlur?.();
       }}
     >
       <legend className="oc-label">{legend ?? t('dob.legend')}</legend>
+      <span className="oc-hint" id={hintId}>
+        {t('dob.hint')}
+      </span>
       <div className="oc-dob">
         <div className="oc-field oc-dob__month">
           <label className="oc-hint" htmlFor={`${groupId}-month`}>
@@ -76,6 +81,7 @@ export function DateOfBirthField({ value, onChange, legend, error, id, onBlur }:
             autoComplete="bday-month"
             value={monthValue(value.month)}
             aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
             onChange={(event) => onChange({ ...value, month: event.target.value })}
           >
             <option value="">{t('dob.monthPlaceholder')}</option>
@@ -100,11 +106,11 @@ export function DateOfBirthField({ value, onChange, legend, error, id, onBlur }:
               type="text"
               inputMode="numeric"
               autoComplete={part.autoComplete}
-              placeholder={t(part.placeholder)}
-              // Only the last input has a hard limit: the day passes extra digits on.
-              maxLength={index === PARTS.length - 1 ? part.maxLength : undefined}
+              // No maxLength attribute: the browser would cut a pasted "01121954" to "01"
+              // before the spill-over below could move the rest on. The handler trims instead.
               value={value[part.key]}
               aria-invalid={error ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
               onChange={(event) => {
                 // Digits beyond the day spill into the year, so typing fast or pasting
                 // "121954" lands in the right inputs.

@@ -15,6 +15,8 @@ interface FrameProps {
   hint?: ReactNode;
   /** Message under the field. Shown with an icon, so it does not rely on color. */
   error?: ReactNode;
+  /** Shown last, close under the field: for example a "Did you mean …?" suggestion. */
+  after?: ReactNode;
 }
 
 interface FrameIds {
@@ -37,6 +39,7 @@ function FieldFrame({
   optional,
   hint,
   error,
+  after,
   children,
 }: FrameProps & { id: string; children: ReactNode }) {
   const { t } = useI18n();
@@ -58,16 +61,21 @@ function FieldFrame({
         </span>
       ) : null}
       {error ? <FieldError id={`${id}-error`}>{error}</FieldError> : null}
+      {after}
     </div>
   );
 }
 
 /** Error line with an icon. Also used by DateOfBirthField. */
 export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  const { t } = useI18n();
   return (
     <p className="oc-error" id={id}>
       <Icon name="alert" size={18} />
-      <span>{children}</span>
+      <span>
+        <span className="oc-sr">{t('error.prefix')} </span>
+        {children}
+      </span>
     </p>
   );
 }
@@ -75,18 +83,20 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
 export type FieldProps = FrameProps & {
   /** Narrow input for a few characters, such as the last 4 of the SSN. */
   short?: boolean;
+  /** The value was filled in for the person (read from a card photo) and is not checked yet. */
+  autofilled?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'className'>;
 
 /** Labelled text input with optional hint and error. */
-export function Field({ label, optional, hint, error, short, id, ...input }: FieldProps) {
+export function Field({ label, optional, hint, error, after, short, autofilled, id, ...input }: FieldProps) {
   const ids = useFieldIds(id, hint, error);
   return (
-    <FieldFrame id={ids.id} label={label} optional={optional} hint={hint} error={error}>
+    <FieldFrame id={ids.id} label={label} optional={optional} hint={hint} error={error} after={after}>
       <input
         type="text"
         {...input}
         id={ids.id}
-        className={cx('oc-input', short && 'oc-input--short')}
+        className={cx('oc-input', short && 'oc-input--short', autofilled && 'is-autofilled')}
         aria-invalid={error ? true : undefined}
         aria-describedby={ids.describedBy}
       />

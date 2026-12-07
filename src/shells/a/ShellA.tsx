@@ -2,14 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   BottomSheet,
+  Button,
   Card,
+  Footer,
   Header,
   Icon,
+  Note,
   Panel,
   ProgressBar,
   SectionNav,
   type SectionNavItem,
 } from '../../components';
+import { ONE_CARE } from '../../data/vaccineInfo';
 import { useI18n } from '../../i18n';
 import {
   DoneSection,
@@ -24,7 +28,9 @@ import {
   type ShellActions,
 } from '../../sections';
 import {
+  clinicClosed,
   hasHelper,
+  missingSections,
   nextSection,
   patientCallName,
   patientFullName,
@@ -63,23 +69,71 @@ function ClinicCard({ showPatient = false }: { showPatient?: boolean }) {
   );
 }
 
+/**
+ * The page footer of option A (Hailey review, Dec 2026): "Forget what is saved on this
+ * device" on every page, help in another language, and "Powered by The One Care" at the
+ * bottom right, linking to the Trust Center.
+ */
+function FooterA() {
+  const { t } = useI18n();
+  const { state, memory } = useSignup();
+  const [forgotten, setForgotten] = useState(false);
+  const pharmacy = state.clinic?.pharmacy;
+  return (
+    <Footer trustCenter={ONE_CARE.trustCenter}>
+      {pharmacy ? <p className="oc-small">{t('language.help', { pharmacy: pharmacy.name, phone: pharmacy.phone })}</p> : null}
+      {memory.enabled ? (
+        forgotten ? (
+          <p className="oc-small" id="footer-forgotten" tabIndex={-1}>
+            {t('done.forgotten')}
+          </p>
+        ) : (
+          <Button
+            variant="tertiary"
+            onClick={() => {
+              memory.forget();
+              setForgotten(true);
+              setTimeout(() => document.getElementById('footer-forgotten')?.focus(), 0);
+            }}
+          >
+            {t('welcome.forget')}
+          </Button>
+        )
+      ) : null}
+    </Footer>
+  );
+}
+
+/** The header of option A: no credit (it is in the footer), and language names as words. */
+function HeaderA({ showLanguage = true }: { showLanguage?: boolean }) {
+  const clinic = useClinicText();
+  return <Header pharmacyName={clinic?.pharmacy ?? ''} showLanguage={showLanguage} showCredit={false} languageName />;
+}
+
 function StartA() {
   const { t } = useI18n();
+  const { state, config } = useSignup();
   const navigate = useNavigate();
   const clinic = useClinicText();
+  const closed = clinicClosed(state.clinic, config.now());
   useDocumentTitle(clinic ? t('page.title', { page: t('page.start'), pharmacy: clinic.pharmacy }) : '');
   return (
     <>
       <TopBar>
-        <Header pharmacyName={clinic?.pharmacy ?? ''} showLanguage={false} />
+        <HeaderA showLanguage={false} />
       </TopBar>
       <main className="oc-main">
         <h1 className="oc-sr">{t('page.signup')}</h1>
         <LanguagePicker />
         <ClinicCard />
-        <StartSection titleSize="large" onOpen={(section) => navigate(sectionPath(section))} />
+        {closed && state.clinic ? (
+          <Note>{t('clinic.closed', { pharmacy: state.clinic.pharmacy.name, phone: state.clinic.pharmacy.phone })}</Note>
+        ) : (
+          <StartSection titleSize="large" onOpen={(section) => navigate(sectionPath(section))} />
+        )}
         {clinic ? <p className="oc-small">{clinic.help}</p> : null}
       </main>
+      <FooterA />
     </>
   );
 }
@@ -119,6 +173,7 @@ function PanelsA() {
         if (returnTo === 'done' && open !== 'sign') navigate(DONE);
         else navigate(next ? sectionPath(next) : DONE);
       },
+      openSection: (section) => navigate(sectionPath(section)),
     };
   }, [open, state, t, dispatch, navigate, returnTo]);
 
@@ -129,6 +184,10 @@ function PanelsA() {
 
   // A section that does not exist on this path, for example "Your details" for "Myself".
   if (params.section && !open) return <Navigate to={SIGNUP} replace />;
+  // Sign-up closes the day after the clinic: back to Start, which says so.
+  if (clinicClosed(state.clinic, config.now()) && !state.draft.confirmationId) return <Navigate to={START} replace />;
+  // After a reload some answers are not kept: say so until the marked sections are done.
+  const restoredGaps = state.draft.restored && missingSections(state, config).length > 0;
 
   const shownIndex = shown ? sections.indexOf(shown) : 0;
 
@@ -136,11 +195,15 @@ function PanelsA() {
     sections.map((section, index) => {
       const done = sectionDone(state, section, config);
       const current = section === shown;
+      // Finished before a reload, but some answers were not kept (SPEC 6).
+      const again = !done && state.draft.restored && state.draft.confirmed.includes(section);
       const label = current
         ? t('nav.state.current')
         : done
           ? t('nav.state.done')
-          : section === 'extras'
+          : again
+            ? t('nav.state.again')
+            : section === 'extras'
             ? t('nav.state.optional')
             : t('nav.state.todo');
       return {
@@ -161,7 +224,7 @@ function PanelsA() {
   return (
     <>
       <TopBar>
-      <Header pharmacyName={clinic?.pharmacy ?? ''} />
+      <HeaderA />
       <ProgressBar
         narrowOnly
         current={shownIndex + 1}
@@ -180,6 +243,8 @@ function PanelsA() {
         </aside>
         <main className="oc-content">
           <h1 className="oc-sr">{t('page.signup')}</h1>
+          {/* With a section open the notice sits at its top, which the page scrolls to. */}
+          {restoredGaps && !open ? <Note>{t('restored.notice')}</Note> : null}
           {sections.map((section, index) => (
             <Panel
               key={section}
@@ -197,6 +262,7 @@ function PanelsA() {
                 else heads.current.delete(section);
               }}
             >
+              {restoredGaps && section === open ? <Note warn>{t('restored.notice')}</Note> : null}
               <ShellActionsContext.Provider value={actions}>
                 <SectionView section={section} />
               </ShellActionsContext.Provider>
@@ -207,6 +273,7 @@ function PanelsA() {
       <BottomSheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={t('sheet.jumpTitle')}>
         <SectionNav items={navItems(true)} onSelect={goTo} />
       </BottomSheet>
+      <FooterA />
     </>
   );
 }
@@ -226,7 +293,7 @@ function DoneA() {
   return (
     <>
       <TopBar>
-        <Header pharmacyName={clinic?.pharmacy ?? ''} />
+        <HeaderA />
       </TopBar>
       <main className="oc-main">
         <div className="oc-done">
@@ -249,6 +316,7 @@ function DoneA() {
           onOpenExtras={() => navigate(`${sectionPath('extras')}?return=done`)}
         />
       </main>
+      <FooterA />
     </>
   );
 }

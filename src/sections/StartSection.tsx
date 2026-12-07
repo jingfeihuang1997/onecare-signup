@@ -66,12 +66,14 @@ export function StartSection({ titleSize, onOpen }: StartSectionProps) {
     if (state.draft.forWhom !== null) dispatch({ type: 'draft/another' });
     dispatch({ type: 'start/choose', forWhom });
     // Helper details are kept on this device, so a returning helper does not retype them.
+    // They are reused only after the helper confirms they are still the same person.
     if (forWhom === 'other' && saved.helper && state.draft.helper.firstName.trim() === '') {
       const { firstName, lastName, relationship, relationshipOther, phone } = saved.helper;
       dispatch({
         type: 'helper/update',
         patch: { firstName, lastName, relationship, relationshipOther, phone },
       });
+      dispatch({ type: 'draft/update', patch: { helperReuse: 'ask', saveOnDevice: true } });
     }
     onOpen('patient');
   };
@@ -80,7 +82,8 @@ export function StartSection({ titleSize, onOpen }: StartSectionProps) {
 
   return (
     <>
-      {config.demoNotice ? <Note warn>{t('demo.notice')}</Note> : null}
+      {config.demoNotice ? <Note>{t('demo.notice')}</Note> : null}
+      <p className="oc-lead">{t('start.time')}</p>
       {drafts.length > 0 ? (
         <Card gap>
           <h2 className="oc-h2">{t('welcome.title')}</h2>
@@ -103,7 +106,7 @@ export function StartSection({ titleSize, onOpen }: StartSectionProps) {
             />
           ))}
           <p className="oc-small">{t('welcome.saved')}</p>
-          <Button variant="link" onClick={forget}>
+          <Button variant="tertiary" onClick={forget}>
             {t('welcome.forget')}
           </Button>
         </Card>

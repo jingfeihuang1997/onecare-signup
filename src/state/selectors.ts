@@ -1,12 +1,17 @@
 import type { AppConfig } from '../app/config';
-import { isAllowedAtAge, MOCK_AGE_RULES, type AgeRules } from '../data/ageRules';
-import { getVaccine } from '../data/vaccines';
+import type { StringKey } from '../i18n';
+import { questionsFor, type HealthQuestion } from '../data/healthQuestions';
+import { placeVaccine, type Group } from '../data/recommendations';
+import { canConsentFor } from '../data/relationships';
+import { getVaccine, productsForAge } from '../data/vaccines';
 import type {
   Clinic,
   EmailOwner,
   ExtrasItem,
+  HomeAddress,
   ProductChoice,
   SectionId,
+  SignerRole,
   Vaccine,
   VaccineId,
   VaccineProduct,
@@ -16,7 +21,17 @@ import type {
 } from '../types';
 import { ageOn, calendarDay, compareDates, parseDob, parseIsoDate } from './dates';
 import type { SignupState } from './draft';
-import { isEmail, isFilled, isMedicareNumber, isSsnLast4, isUsPhone } from './validation';
+import {
+  isEmail,
+  isFilled,
+  isMedicareNumber,
+  isName,
+  isRxBin,
+  isSsnLast4,
+  isUsPhone,
+  isZip,
+  sameName,
+} from './validation';
 
 // Pure functions over the store. Sections and shells read the draft only through these,
 // so option A and option B always agree.
@@ -25,6 +40,10 @@ import { isEmail, isFilled, isMedicareNumber, isSsnLast4, isUsPhone } from './va
 
 const ADULT_AGE = 18;
 const MEDICARE_AGE = 65;
+/** Vaccines for Children covers children under 19 (Hailey review, Dec 2026). */
+const VFC_AGE = 19;
+/** Medicare pays for these only through a drug plan (Part D), not Part B (CMS). */
+const PART_D_VACCINES: readonly VaccineId[] = ['shingles', 'rsv', 'rsvPregnancy', 'tdap'];
 
 /** The patient's age in whole years on the clinic date (SPEC 10.2). Null until both are known. */
 export function patientAge(state: SignupState): number | null {
@@ -36,10 +55,12 @@ export function patientAge(state: SignupState): number | null {
 
 export interface FieldRules {
   age: number | null;
-  /** Under 18: someone else must sign up for the patient, and the patient cannot sign. */
+  /** Under 18: a parent or legal guardian signs up and signs for the patient. */
   requiresHelper: boolean;
   /** 65 and over: Medicare can be chosen when the insurance details are typed in. */
   showMedicare: boolean;
+  /** Under 19: the Vaccines for Children note applies when there is no insurance. */
+  vfcAge: boolean;
 }
 
 export function fieldRules(state: SignupState): FieldRules {
@@ -48,7 +69,14 @@ export function fieldRules(state: SignupState): FieldRules {
     age,
     requiresHelper: age !== null && age < ADULT_AGE,
     showMedicare: age !== null && age >= MEDICARE_AGE,
+    vfcAge: age !== null && age < VFC_AGE,
   };
+}
+
+/** Sign-up closes the day after the clinic has started (Hailey review, Dec 2026). */
+export function clinicClosed(clinic: Clinic | null, now: Date): boolean {
+  const day = clinic ? parseIsoDate(clinic.date) : null;
+  return day !== null && compareDates(calendarDay(now), day) > 0;
 }
 
 // --- Sections (SPEC 2 and 10.1) -------------------------------------------
@@ -58,9 +86,12 @@ export function hasHelper(state: SignupState): boolean {
   return state.draft.forWhom === 'other' || fieldRules(state).requiresHelper;
 }
 
-/** The sections of this sign-up, in order. "Your details" exists only on the helper path. */
+/**
+ * The sections of this sign-up, in order. "Your details" exists only on the helper path,
+ * and not when it began at the signature: then it is filled in inside the sign section.
+ */
 export function sectionList(state: SignupState): SectionId[] {
-  return hasHelper(state)
+  return hasHelper(state) && !state.draft.sign.fromSelf
     ? ['patient', 'helper', 'vaccines', 'insurance', 'extras', 'sign']
     : ['patient', 'vaccines', 'insurance', 'extras', 'sign'];
 }
@@ -76,37 +107,63 @@ export function emailOwner(state: SignupState): EmailOwner {
   return state.draft.patient.emailOwner ?? (state.draft.forWhom === 'other' ? 'helper' : 'patient');
 }
 
-/** A phone number given earlier in the sign-up: the patient's, else the helper's. */
-export function knownPhone(state: SignupState): string {
+/** The phone number a text reminder goes to: the patient's, else the helper's. */
+export function reminderPhone(state: SignupState): string {
   const { extras, helper } = state.draft;
   if (isUsPhone(extras.phone)) return extras.phone.trim();
   return hasHelper(state) && isUsPhone(helper.phone) ? helper.phone.trim() : '';
 }
 
-export interface ReminderTargets {
-  /** Where an email reminder goes, or null when none was asked for. */
-  email: string | null;
-  /** Where a text reminder goes, or null when none was asked for. */
-  phone: string | null;
-}
-
-/** Reminders use what was given earlier unless a different address or number was typed. */
-export function reminderTargets(state: SignupState): ReminderTargets {
-  const { extras, patient } = state.draft;
-  return {
-    email: extras.remindByEmail ? extras.reminderEmail.trim() || patient.email.trim() : null,
-    phone: extras.remindByText ? extras.reminderPhone.trim() || knownPhone(state) : null,
-  };
-}
-
-/** Whether the reminders asked for can be sent. Nothing asked for is fine. */
+/** A text reminder needs a phone number to go to. Email always has one: it is required. */
 export function remindersValid(state: SignupState): boolean {
-  const targets = reminderTargets(state);
+  const { reminder } = state.draft.extras;
+  return !(reminder === 'text' || reminder === 'both') || reminderPhone(state) !== '';
+}
+
+/** Insurance is billed, so the home address is required (Medicare claims need it). */
+export function addressRequired(state: SignupState): boolean {
+  return state.draft.insurance.has === 'yes';
+}
+
+function addressComplete(address: HomeAddress | null): boolean {
+  if (!address) return false;
+  if (address.kind === 'onFile') return true;
+  return isFilled(address.street) && isFilled(address.city) && isFilled(address.state) && isZip(address.zip);
+}
+
+/** Medicare pays for a picked vaccine only through a drug plan: ask for that card too. */
+export function needsPartD(state: SignupState): boolean {
+  const { insurance, vaccines } = state.draft;
   return (
-    (targets.email === null || isEmail(targets.email)) &&
-    (targets.phone === null || isUsPhone(targets.phone))
+    insurance.has === 'yes' &&
+    insurance.entry === 'manual' &&
+    insurance.kind === 'medicare' &&
+    vaccines.selections.some((selection) => PART_D_VACCINES.includes(selection.vaccineId))
   );
 }
+
+// --- Signing ------------------------------------------------------------------
+
+/**
+ * Who may sign (Hailey review, Dec 2026). Under 18: the parent or legal guardian only.
+ * An adult signs for themselves; someone else may sign for an adult only as their legal
+ * guardian or representative.
+ */
+export function signerOptions(state: SignupState): SignerRole[] {
+  const { requiresHelper } = fieldRules(state);
+  if (requiresHelper) return ['helper'];
+  if (!hasHelper(state)) return ['patient'];
+  return canConsentFor(state.draft.helper.relationship, false) ? ['helper', 'patient'] : ['patient'];
+}
+
+/** The name on file of the person signing. The typed signature must match it. */
+export function signerFullName(state: SignupState, role: SignerRole | null): string {
+  const { patient, helper } = state.draft;
+  const person = role === 'helper' ? helper : patient;
+  return `${person.firstName.trim()} ${person.lastName.trim()}`.trim();
+}
+
+// --- Validity ---------------------------------------------------------------------
 
 /** Whether a section's own content is filled in correctly. `now` is injectable for tests. */
 export function isSectionValid(
@@ -116,68 +173,91 @@ export function isSectionValid(
   now: Date = new Date(),
 ): boolean {
   const { draft } = state;
+  const rules = fieldRules(state);
   switch (section) {
     case 'patient': {
-      const birth = parseDob(draft.patient.dob);
+      const { patient } = draft;
+      const birth = parseDob(patient.dob);
       const looked =
         draft.lookup.status === 'notFound' ||
         (draft.lookup.status === 'found' && draft.lookup.confirmed);
       return (
-        isFilled(draft.patient.firstName) &&
-        isFilled(draft.patient.lastName) &&
+        isName(patient.firstName) &&
+        isName(patient.lastName) &&
+        (!isFilled(patient.preferredName) || isName(patient.preferredName)) &&
         birth !== null &&
         compareDates(birth, calendarDay(now)) <= 0 &&
-        draft.patient.sex !== null &&
-        isEmail(draft.patient.email) &&
+        patient.sex !== null &&
+        isEmail(patient.email) &&
         looked
       );
     }
     case 'helper': {
       const { helper } = draft;
-      const relationshipGiven =
-        helper.relationship !== null &&
-        (helper.relationship !== 'other' || isFilled(helper.relationshipOther));
+      const relationshipGiven = rules.requiresHelper
+        ? canConsentFor(helper.relationship, true)
+        : helper.relationship !== null &&
+          (helper.relationship !== 'other' || isFilled(helper.relationshipOther));
       return (
-        isFilled(helper.firstName) &&
-        isFilled(helper.lastName) &&
+        draft.helperReuse !== 'ask' &&
+        isName(helper.firstName) &&
+        isName(helper.lastName) &&
         relationshipGiven &&
         isUsPhone(helper.phone)
       );
     }
     case 'vaccines':
-      return draft.vaccines.selections.length > 0 || draft.vaccines.notSure;
+      return (
+        draft.vaccines.selections.length > 0 ||
+        draft.vaccines.notSure ||
+        Object.values(draft.vaccines.decisions).includes('askAtVisit')
+      );
     case 'insurance': {
       const { insurance } = draft;
       if (!config.insuranceRequired) return true;
-      // "No" and "I'm not sure" complete the section (SPEC 10.1, item 15).
-      if (insurance.has === 'no' || insurance.has === 'notSure') return true;
+      if (insurance.has === 'notSure') return true;
+      // No Vaccines for Children for now: under 19 without insurance continues only to pay.
+      if (insurance.has === 'no') return !rules.vfcAge || insurance.vfcContinue;
       if (insurance.has !== 'yes') return false;
+      // The last 4 of the SSN is asked on both paths (decided by billing, Dec 2026).
+      if (!isSsnLast4(insurance.ssnLast4)) return false;
+      // Billing needs the home address: asked here when there is insurance (Dec 2026 review).
+      if (!addressComplete(draft.extras.address)) return false;
       if (insurance.entry === 'photo') {
         return insurance.frontImage !== null && insurance.backImage !== null;
       }
       if (insurance.kind === 'medicare') {
-        return isMedicareNumber(insurance.medicareNumber) && isSsnLast4(insurance.ssnLast4);
+        if (!isMedicareNumber(insurance.medicareNumber)) return false;
+        if (!needsPartD(state)) return true;
+        const { partD } = insurance;
+        if (partD.has === null) return false;
+        return partD.has !== 'yes' || (isFilled(partD.memberId) && isRxBin(partD.bin));
       }
       if (insurance.kind === 'other') {
-        // Group ID is optional: not every card has one.
-        const { company, planName, bin, pcn, memberId } = insurance.card;
-        return [company, planName, bin, pcn, memberId].every(isFilled) && isSsnLast4(insurance.ssnLast4);
+        const { company, planName, memberId, bin } = insurance.card;
+        // RxBIN only when the card shows it; RxPCN and the group number are optional.
+        const binGiven = insurance.rxNotShown || isRxBin(bin);
+        return [company, planName, memberId].every(isFilled) && binGiven;
       }
       return false;
     }
-    case 'extras':
-      return true;
+    case 'extras': {
+      const { extras } = draft;
+      // The address is checked here only when it is optional; when required, Insurance asks it.
+      const typed = !addressRequired(state) && extras.address?.kind === 'entered' ? extras.address : null;
+      return (
+        (typed === null || addressComplete(typed)) &&
+        (!isFilled(extras.phone) || isUsPhone(extras.phone)) &&
+        remindersValid(state)
+      );
+    }
     case 'sign': {
       const { sign } = draft;
-      const roleAllowed =
-        sign.signerRole === 'helper'
-          ? hasHelper(state)
-          : sign.signerRole === 'patient' && !fieldRules(state).requiresHelper;
-      const signed = sign.method === 'typed' ? sign.agreeTyped : sign.drawing !== null;
+      const allowed = sign.signerRole !== null && signerOptions(state).includes(sign.signerRole);
       return (
-        roleAllowed &&
-        isFilled(sign.signerName) &&
-        signed &&
+        allowed &&
+        sameName(sign.signerName, signerFullName(state, sign.signerRole)) &&
+        (sign.method === 'typed' || sign.drawing !== null) &&
         sign.pharmacyConsent &&
         sign.onecareConsent
       );
@@ -196,15 +276,14 @@ export function isSectionComplete(
   return state.draft.confirmed.includes(section) && isSectionValid(state, section, config, now);
 }
 
-/** Required sections that still need attention before the sign-up can be sent. */
+/** Sections that still need attention before the sign-up can be sent. */
 export function missingSections(
   state: SignupState,
   config: AppConfig,
   now: Date = new Date(),
 ): SectionId[] {
   return sectionList(state).filter(
-    (section) =>
-      section !== 'extras' && section !== 'sign' && !isSectionValid(state, section, config, now),
+    (section) => section !== 'sign' && !isSectionValid(state, section, config, now),
   );
 }
 
@@ -214,7 +293,7 @@ export function canSubmit(state: SignupState, config: AppConfig, now: Date = new
   );
 }
 
-// --- Vaccines (SPEC 5.3) ---------------------------------------------------
+// --- Vaccines (SPEC 5.3, Hailey review Dec 2026) ----------------------------------
 
 const STATUS_RANK: Record<VaccineStatusKind, number> = { due: 0, had: 1, none: 2 };
 
@@ -222,50 +301,58 @@ export interface VaccineListRow {
   vaccine: Vaccine;
   status: VaccineStatus;
   selection: VaccineSelection | null;
-  /** False when the age rules say this vaccine is not usual at the patient's age. */
-  fitsAge: boolean;
+  group: Exclude<Group, 'hidden'>;
+  /** The one line under the name: why it is recommended, or what the pharmacist will check. */
+  line: StringKey;
 }
 
 export interface VaccineList {
-  /**
-   * Every vaccine the clinic offers: due, then had, then no record. Nothing is hidden
-   * by age (SPEC 10.1, item 12); `fitsAge` is there for a hint on the row.
-   */
-  rows: VaccineListRow[];
+  /** "Recommended for you": by age and the registry record. */
+  recommended: VaccineListRow[];
+  /** Everything else the clinic offers, due first, then had, then no record. */
+  other: VaccineListRow[];
 }
 
 function statusOf(state: SignupState, vaccineId: VaccineId): VaccineStatus {
-  return (
-    state.statuses.find((status) => status.vaccineId === vaccineId) ?? {
-      vaccineId,
-      status: 'none',
-      lastDate: null,
-      lastProductId: null,
-    }
-  );
+  // RSV during pregnancy shares the RSV record.
+  const recordId = vaccineId === 'rsvPregnancy' ? 'rsv' : vaccineId;
+  const status = state.statuses.find((item) => item.vaccineId === recordId);
+  if (vaccineId === 'rsvPregnancy') return { vaccineId, status: 'none', lastDate: null, lastProductId: null };
+  return status ?? { vaccineId, status: 'none', lastDate: null, lastProductId: null };
 }
 
-export function vaccineList(state: SignupState, rules: AgeRules = MOCK_AGE_RULES): VaccineList {
+export function vaccineList(state: SignupState): VaccineList {
   const age = patientAge(state);
-  const offered = (state.clinic?.offeredVaccines ?? [])
+  const { clinic } = state;
+  const rows = (clinic?.offeredVaccines ?? [])
     .map(getVaccine)
-    .sort((a, b) => a.displayOrder - b.displayOrder);
-  const rows = offered
-    .map((vaccine) => ({
-      vaccine,
-      status: statusOf(state, vaccine.id),
-      selection:
-        state.draft.vaccines.selections.find((item) => item.vaccineId === vaccine.id) ?? null,
-      // Until the age is known no rule can apply.
-      fitsAge: age === null || isAllowedAtAge(rules, vaccine.id, age),
-    }))
-    .sort(
-      (a, b) =>
-        STATUS_RANK[a.status.status] - STATUS_RANK[b.status.status] ||
-        a.vaccine.displayOrder - b.vaccine.displayOrder,
-    );
+    .map((vaccine) => {
+      const status = statusOf(state, vaccine.id);
+      const placement = placeVaccine(vaccine.id, {
+        age,
+        sex: state.draft.patient.sex,
+        status,
+        clinicDate: clinic?.date ?? '',
+      });
+      return {
+        vaccine,
+        status,
+        selection: state.draft.vaccines.selections.find((item) => item.vaccineId === vaccine.id) ?? null,
+        group: placement.group,
+        line: placement.line,
+      };
+    })
+    // A vaccine hidden at this age stays in the list while it is picked, so it can be removed.
+    .filter((row) => row.group !== 'hidden' || row.selection !== null)
+    .map((row) => ({ ...row, group: row.group === 'hidden' ? ('other' as const) : row.group }));
 
-  return { rows };
+  const byOrder = (a: VaccineListRow, b: VaccineListRow) => a.vaccine.displayOrder - b.vaccine.displayOrder;
+  return {
+    recommended: rows.filter((row) => row.group === 'recommended').sort(byOrder),
+    other: rows
+      .filter((row) => row.group === 'other')
+      .sort((a, b) => STATUS_RANK[a.status.status] - STATUS_RANK[b.status.status] || byOrder(a, b)),
+  };
 }
 
 /** Product choice is a clinic setting that defaults from the pharmacy. */
@@ -274,9 +361,9 @@ export function showsProductChoice(clinic: Clinic | null): boolean {
   return clinic.productChoice ?? clinic.pharmacy.productChoice;
 }
 
-/** Products with the one the patient had before first. */
-export function orderedProducts(vaccine: Vaccine, status: VaccineStatus): VaccineProduct[] {
-  return [...vaccine.products].sort(
+/** The products this patient can have, with the one they had before first. */
+export function orderedProducts(vaccine: Vaccine, status: VaccineStatus, age: number | null = null): VaccineProduct[] {
+  return [...productsForAge(vaccine, age)].sort(
     (a, b) => Number(b.id === status.lastProductId) - Number(a.id === status.lastProductId),
   );
 }
@@ -287,20 +374,51 @@ export function defaultProductChoice(
   status: VaccineStatus,
   clinic: Clinic | null,
 ): ProductChoice | null {
-  if (!showsProductChoice(clinic)) return null;
+  if (!showsProductChoice(clinic) || vaccine.pharmacistPicks) return null;
   const previous = vaccine.products.find((product) => product.id === status.lastProductId);
   return previous ? { kind: 'product', productId: previous.id } : null;
 }
 
+// --- Health questions (Hailey review, Dec 2026) ------------------------------------
+
+/** The questions to ask: the child list under 18, only those for the vaccines picked. */
+export function healthQuestions(state: SignupState): HealthQuestion[] {
+  const { vaccines, patient } = state.draft;
+  const picked = vaccines.selections.map((selection) => selection.vaccineId);
+  return questionsFor({
+    age: patientAge(state),
+    sex: patient.sex,
+    vaccines: picked,
+    showAll: vaccines.notSure || picked.length === 0,
+  });
+}
+
+/** Questions answered "Yes" or "Not sure", among those asked. */
+export function healthFlagged(state: SignupState): number {
+  const { answers } = state.draft.extras.health;
+  return healthQuestions(state).filter((question) => {
+    const answer = answers[question.id];
+    return answer === 'yes' || answer === 'notSure';
+  }).length;
+}
+
+/**
+ * Questions asked now that have no saved answer. Saved answers can fall short later: picking
+ * other vaccines, or "I'm not sure", adds questions (Dec 2026 review). Zero until saved once.
+ */
+export function healthUnanswered(state: SignupState): number {
+  const { health } = state.draft.extras;
+  if (!health.saved) return 0;
+  return healthQuestions(state).filter((question) => health.answers[question.id] === undefined).length;
+}
+
 // --- Optional details (SPEC 5.6 and 5.8) ----------------------------------
 
-/** Optional sub-panels not filled in yet. They appear under "Still open" on the Done screen. */
+/** Optional parts not filled in yet. They appear under "Still open" on the Done screen. */
 export function stillOpen(state: SignupState): ExtrasItem[] {
   const { extras } = state.draft;
   const open: ExtrasItem[] = [];
-  if (!extras.health.saved) open.push('health');
+  if (!extras.health.saved || healthUnanswered(state) > 0) open.push('health');
   if (extras.address === null) open.push('address');
-  if (!extras.remindByEmail && !extras.remindByText) open.push('reminders');
-  if (extras.race === null) open.push('more');
   return open;
 }

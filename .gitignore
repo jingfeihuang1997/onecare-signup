@@ -6,3 +6,6 @@ playwright-report
 *.tsbuildinfo
 .DS_Store
 onecare-signup-kit.zip
+
+# Internal review notes (contain colleagues' comments): never commit to the public repo
+*.docx

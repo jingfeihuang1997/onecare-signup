@@ -22,7 +22,10 @@ export function TextSizeProvider({ initialStep = 0, onChange, children }: Props)
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${percent}%`;
-  }, [percent]);
+    // At the largest sizes the sticky top bar would take too much of a phone screen.
+    if (step >= LAST - 1) document.documentElement.dataset.textLarge = 'true';
+    else delete document.documentElement.dataset.textLarge;
+  }, [percent, step]);
 
   const value = useMemo<TextSizeValue>(() => {
     const go = (delta: number) => {

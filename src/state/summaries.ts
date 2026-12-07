@@ -4,6 +4,7 @@ import { formatDate, type Language, type Translate } from '../i18n';
 import type { Helper, SectionId, SignupDraft } from '../types';
 import { parseDob, toIsoDate } from './dates';
 import type { SignupState } from './draft';
+import { healthUnanswered } from './selectors';
 import { isFilled } from './validation';
 
 // One line per section. In option A it is the folded panel's summary; in option B it is
@@ -49,9 +50,13 @@ function helperSummary(draft: SignupDraft, t: Translate): string {
 }
 
 function vaccinesSummary(draft: SignupDraft, t: Translate): string {
-  const { selections, notSure } = draft.vaccines;
+  const { selections, notSure, decisions } = draft.vaccines;
+  const asks = (Object.keys(decisions) as (keyof typeof decisions)[])
+    .filter((id) => decisions[id] === 'askAtVisit')
+    .map((id) => t(`vaccine.${id}.short`));
   if (selections.length === 0) {
-    return notSure ? t('summary.vaccines.notSure') : t('summary.vaccines.todo');
+    if (notSure) return t('summary.vaccines.notSure');
+    return asks.length > 0 ? t('summary.vaccines.ask', { vaccines: asks.join(', ') }) : t('summary.vaccines.todo');
   }
   return selections
     .map((selection) => ({ selection, vaccine: getVaccine(selection.vaccineId) }))
@@ -104,14 +109,25 @@ function insuranceSummary(draft: SignupDraft, t: Translate): string {
     .join(t('common.separator'));
 }
 
-function extrasSummary(draft: SignupDraft, t: Translate): string {
+function extrasSummary(state: SignupState, t: Translate): string {
+  const { draft } = state;
   const { extras } = draft;
+  // Answers saved before the vaccines changed do not cover the new questions: say so on the
+  // folded line too, not only inside the panel.
+  const unanswered = healthUnanswered(state);
+  const health =
+    unanswered === 1
+      ? t('summary.extras.healthNewOne')
+      : unanswered > 1
+        ? t('summary.extras.healthNewSome', { count: unanswered })
+        : t('summary.extras.health');
+  // The reminder is not listed: email is preselected, so it is always set. When insurance is
+  // billed the address is asked in the insurance section (see addressRequired), not here.
   const added = [
-    extras.health.saved && t('summary.extras.health'),
-    extras.address !== null && t('summary.extras.address'),
+    extras.health.saved && health,
+    extras.address !== null && draft.insurance.has !== 'yes' && t('summary.extras.address'),
     isFilled(extras.phone) && t('summary.extras.phone'),
-    (extras.remindByEmail || extras.remindByText) && t('summary.extras.reminders'),
-    extras.race !== null && t('summary.extras.more'),
+    (extras.race.length > 0 || extras.ethnicity !== null) && t('summary.extras.more'),
   ].filter(Boolean);
   if (added.length > 0) return added.join(t('common.separator'));
   return extras.skipped ? t('summary.extras.skipped') : t('summary.extras.todo');
@@ -140,7 +156,7 @@ export function sectionSummary(
     case 'insurance':
       return insuranceSummary(draft, t);
     case 'extras':
-      return extrasSummary(draft, t);
+      return extrasSummary(state, t);
     case 'sign':
       return signSummary(draft, t);
   }

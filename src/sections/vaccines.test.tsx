@@ -1,4 +1,4 @@
-import { within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SEED_CLINIC } from '../data/seed';
 import type { SignupServices } from '../services';
@@ -24,7 +24,8 @@ async function toVaccines(option: '/a' | '/b' = '/a', overrides?: Partial<Signup
   return view;
 }
 
-const list = () => main().getByText('Influenza (flu)').closest('.oc-vaxlist') as HTMLElement;
+// Both lists, "Recommended for …" and "Other vaccines".
+const list = () => screen.getByRole('main');
 const rowOf = (name: string) => within(list()).getByText(name).closest('.oc-vax') as HTMLElement;
 const box = (name: string) => within(rowOf(name)).getByRole('checkbox');
 const details = (name: string) => within(rowOf(name)).getByRole('button', { name: `Details for ${name}` });
@@ -35,7 +36,7 @@ const expandedRows = () =>
     .filter((button) => button.getAttribute('aria-expanded') === 'true');
 
 describe.each(['/a', '/b'] as const)('Vaccines in option %s', (option) => {
-  it('lists all 16 vaccines: due, then had, then no record', async () => {
+  it('lists what is recommended for Maria first, then the other vaccines; HPV is hidden at 72', async () => {
     await toVaccines(option);
     const rows = [...list().querySelectorAll('.oc-vax')].map((row) => ({
       name: row.querySelector('.oc-vax__name')?.textContent,
@@ -44,21 +45,34 @@ describe.each(['/a', '/b'] as const)('Vaccines in option %s', (option) => {
     expect(rows).toEqual([
       { name: 'Influenza (flu)', chip: 'Due now' },
       { name: 'COVID-19', chip: 'Due now' },
-      { name: 'RSV', chip: 'Had it · Sep 2024' },
+      { name: 'RSV for adults 50 and older', chip: 'Had it · Sep 2024' },
       { name: 'Tdap', chip: 'Had it · Jun 2019' },
       { name: 'Shingles (Zoster)', chip: 'Had it · Jul 2023' },
       { name: 'Pneumococcal', chip: 'Had it · Mar 2025' },
       { name: 'Hepatitis B', chip: 'No record' },
       { name: 'Hepatitis A', chip: 'No record' },
-      { name: 'MMR', chip: 'No record' },
+      { name: 'MMR (measles, mumps and rubella)', chip: 'No record' },
       { name: 'Varicella', chip: 'No record' },
       { name: 'Polio (IPV)', chip: 'No record' },
       { name: 'Meningococcal ACWY', chip: 'No record' },
       { name: 'DTaP', chip: 'No record' },
       { name: 'Hib', chip: 'No record' },
       { name: 'Rotavirus', chip: 'No record' },
-      { name: 'HPV', chip: 'No record' },
     ]);
+    const lists = [...list().querySelectorAll('.oc-vaxlist')];
+    expect(lists).toHaveLength(2);
+    expect(within(lists[0] as HTMLElement).getAllByRole('checkbox').map((item) => item.id)).toEqual([
+      'vaccine-flu',
+      'vaccine-covid',
+    ]);
+    expect(main().getByRole('heading', { name: 'Recommended for Maria' })).toBeInTheDocument();
+    expect(main().getByRole('heading', { name: 'Other vaccines' })).toBeInTheDocument();
+    expect(
+      within(rowOf('Influenza (flu)')).getByText(
+        'Recommended every flu season. Higher-dose or adjuvanted flu shots are preferred at 65 and older.',
+      ),
+    ).toBeInTheDocument();
+    expect(main().queryByText('HPV')).not.toBeInTheDocument();
     expect(main().getByText(/right for Maria at the clinic/)).toBeInTheDocument();
     expect(
       main().getByText("Based on the state immunization registry (MCIR) and Cedar Lane Pharmacy's records. Records can be incomplete."),
@@ -81,7 +95,7 @@ describe.each(['/a', '/b'] as const)('Vaccines in option %s', (option) => {
     // Last dose, then the product, then the three folded rows, in that order.
     expect(
       [...rowOf('Influenza (flu)').querySelectorAll('.oc-disc')].map((item) => item.textContent),
-    ).toEqual(['Other options (5)', 'Why it matters', 'About this vaccine', 'Good to know before the shot']);
+    ).toEqual(['Other options (6)', 'Why it matters', 'About this vaccine', 'Good to know before the shot']);
     for (const row of flu.getAllByRole('button', { name: /options|matters|About|Good to know/ })) {
       expect(row).toHaveAttribute('aria-expanded', 'false');
     }
@@ -112,12 +126,13 @@ describe('Vaccines: product choice', () => {
     await toVaccines();
     await tick('Influenza (flu)');
     const flu = within(rowOf('Influenza (flu)'));
-    await userEvent.click(flu.getByRole('button', { name: 'Other options (5)' }));
+    await userEvent.click(flu.getByRole('button', { name: 'Other options (6)' }));
     expect(flu.getAllByRole('radio').map((radio) => radio.closest('label')?.querySelector('.oc-choice__title')?.textContent)).toEqual([
       'Fluzone High-Dose',
       'Fluad',
       'Flublok',
       'Fluzone',
+      'mFLUSIVA (Moderna)',
       'No preference',
       "I'd like to ask the pharmacist",
     ]);
@@ -135,7 +150,11 @@ describe('Vaccines: product choice', () => {
     await tick('Hepatitis B');
     const row = within(rowOf('Hepatitis B'));
     expect(row.getByText('No dose on record.')).toBeInTheDocument();
-    expect(row.getByText('Product notes are a draft, not yet approved.')).toBeInTheDocument();
+    expect(
+      row.getByText(
+        'Product notes are checked against the product labels. The pharmacist confirms the right product at the clinic.',
+      ),
+    ).toBeInTheDocument();
     const first = row.getByRole('radio', { name: /^Heplisav-B \(Dynavax\)/ });
     expect(first).not.toBeChecked();
     expect(first.closest('label')).toHaveTextContent('Two doses, one month apart. For adults 18 and over.');
@@ -177,8 +196,8 @@ describe('Vaccines: product choice', () => {
 describe('Vaccines: reminders and details', () => {
   it('warns when the patient already had the vaccine, without blocking', async () => {
     await toVaccines();
-    await tick('RSV');
-    const rsv = within(rowOf('RSV'));
+    await tick('RSV for adults 50 and older');
+    const rsv = within(rowOf('RSV for adults 50 and older'));
     expect(
       rsv.getByText(
         'Our records show Maria had this vaccine on Sep 20, 2024, so they may not need another one. You can keep it and the pharmacist will confirm.',
@@ -187,35 +206,30 @@ describe('Vaccines: reminders and details', () => {
 
     await userEvent.click(rsv.getByRole('button', { name: 'Keep it' }));
     expect(rsv.queryByText(/Our records show/)).not.toBeInTheDocument();
-    expect(box('RSV')).toBeChecked();
+    expect(box('RSV for adults 50 and older')).toBeChecked();
 
     // Ticking it again later brings the warning back; "Remove" takes the vaccine off.
-    await tick('RSV');
-    await tick('RSV');
-    await userEvent.click(within(rowOf('RSV')).getByRole('button', { name: 'Remove' }));
-    expect(box('RSV')).not.toBeChecked();
-    expect(within(rowOf('RSV')).queryByText(/Our records show/)).not.toBeInTheDocument();
+    await tick('RSV for adults 50 and older');
+    await tick('RSV for adults 50 and older');
+    await userEvent.click(within(rowOf('RSV for adults 50 and older')).getByRole('button', { name: 'Remove' }));
+    expect(box('RSV for adults 50 and older')).not.toBeChecked();
+    expect(within(rowOf('RSV for adults 50 and older')).queryByText(/Our records show/)).not.toBeInTheDocument();
   });
 
   it('the warning stays visible while another row is open', async () => {
     await toVaccines();
-    await tick('RSV');
+    await tick('RSV for adults 50 and older');
     await tick('Influenza (flu)');
-    expect(details('RSV')).toHaveAttribute('aria-expanded', 'false');
-    expect(within(rowOf('RSV')).getByText(/Our records show/)).toBeInTheDocument();
+    expect(details('RSV for adults 50 and older')).toHaveAttribute('aria-expanded', 'false');
+    expect(within(rowOf('RSV for adults 50 and older')).getByText(/Our records show/)).toBeInTheDocument();
   });
 
-  it('says when a vaccine is not usual at the patient’s age, and still lets it through', async () => {
+  it('a vaccine already on record as done moves to "Other vaccines" with its reason', async () => {
     await toVaccines();
-    expect(main().queryByText(/not usually given/)).not.toBeInTheDocument();
-    await tick('HPV');
-    expect(
-      within(rowOf('HPV')).getByText(
-        "This vaccine is not usually given at Maria's age. You can keep it and the pharmacist will confirm.",
-      ),
-    ).toBeInTheDocument();
-    await press('Continue');
-    await atPath('/a/signup/insurance');
+    // Maria had Shingrix in 2023, so shingles is not recommended again.
+    const others = [...list().querySelectorAll('.oc-vaxlist')][1] as HTMLElement;
+    expect(within(others).getByText('Shingles (Zoster)')).toBeInTheDocument();
+    expect(within(rowOf('Shingles (Zoster)')).getByText(/^The pharmacist will confirm/)).toBeInTheDocument();
   });
 
   it('opens the three folded rows, each with its explanation', async () => {
@@ -226,7 +240,7 @@ describe('Vaccines: reminders and details', () => {
     await userEvent.click(row.getByRole('button', { name: 'Why it matters' }));
     await userEvent.click(row.getByRole('button', { name: 'About this vaccine' }));
     await userEvent.click(row.getByRole('button', { name: 'Good to know before the shot' }));
-    expect(row.getByText(/Shingles is a painful rash/)).toBeInTheDocument();
+    expect(row.getByText(/^About 1 in 3 people in the US get shingles\./)).toBeInTheDocument();
     expect(row.getByText(/^This vaccine is given as a shot at the clinic\./)).toBeInTheDocument();
     expect(row.getByText(/^Wear a top with sleeves that roll up easily\./)).toBeInTheDocument();
   });
@@ -237,12 +251,13 @@ describe('Vaccines: reminders and details', () => {
     await userEvent.keyboard(' ');
     expect(box('Tdap')).toBeChecked();
 
-    details('MMR').focus();
+    const mmr = 'MMR (measles, mumps and rubella)';
+    details(mmr).focus();
     await userEvent.keyboard('{Enter}');
-    expect(details('MMR')).toHaveAttribute('aria-expanded', 'true');
-    expect(box('MMR')).not.toBeChecked();
+    expect(details(mmr)).toHaveAttribute('aria-expanded', 'true');
+    expect(box(mmr)).not.toBeChecked();
     await userEvent.keyboard(' ');
-    expect(details('MMR')).toHaveAttribute('aria-expanded', 'false');
+    expect(details(mmr)).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
@@ -250,25 +265,32 @@ describe('Vaccines: continuing', () => {
   it('needs at least one vaccine, or "not sure"', async () => {
     await toVaccines();
     await press('Continue');
-    expect(main().getByText('Pick at least one vaccine, or tick "I\'m not sure".')).toBeInTheDocument();
+    expect(main().getByText('Please select at least one vaccine, or select "I\'m not sure what I need."')).toBeInTheDocument();
     expect(head('Vaccines')).toHaveAttribute('aria-expanded', 'true');
 
     await tick('COVID-19');
-    expect(main().queryByText(/Pick at least one vaccine/)).not.toBeInTheDocument();
+    expect(main().queryByText(/Please select at least one vaccine/)).not.toBeInTheDocument();
   });
 
-  it('"not sure" clears nothing and goes along with the selections', async () => {
+  it('"not sure" clears the picks and greys out the list until it is unticked', async () => {
     await toVaccines();
     await tick('Influenza (flu)');
     await tick('COVID-19');
     await userEvent.click(main().getByRole('checkbox', { name: /^I'm not sure what Maria needs/ }));
-    expect(box('Influenza (flu)')).toBeChecked();
-    expect(box('COVID-19')).toBeChecked();
+    expect(box('Influenza (flu)')).not.toBeChecked();
+    expect(box('COVID-19')).not.toBeChecked();
+    expect(box('Influenza (flu)')).toBeDisabled();
+    expect(main().getByText(/^The pharmacist will check .* record and go over which vaccines/)).toBeInTheDocument();
 
     await press('Continue');
     await atPath('/a/signup/insurance');
-    expect(head('Vaccines')).toHaveTextContent('Flu (Fluzone High-Dose) · COVID-19 (Spikevax)');
+    expect(head('Vaccines')).toHaveTextContent('Not sure yet. The pharmacist will go through it.');
     expect(head('Vaccines').closest('.oc-panel')).toHaveClass('is-done');
+
+    // Unticking it opens the list again.
+    await userEvent.click(head('Vaccines'));
+    await userEvent.click(main().getByRole('checkbox', { name: /^I'm not sure what Maria needs/ }));
+    expect(box('Influenza (flu)')).toBeEnabled();
   });
 
   it('uses "you" when the person signs up for themselves, and nothing is on record', async () => {

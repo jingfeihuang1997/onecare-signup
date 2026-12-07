@@ -1,20 +1,28 @@
 import { translate, type Translate } from '../i18n';
 import type { SectionId } from '../types';
 import { emptyState, referenceState } from '../test/fixtures';
+import { healthQuestions } from './selectors';
 import { patientCallName, sectionSummary } from './summaries';
 
 const t: Translate = (key, vars) => translate('en', key, vars);
 const summary = (state: ReturnType<typeof referenceState>, section: SectionId) =>
   sectionSummary(state, section, t, 'en');
 
+/** The reference scenario with every health question answered, as saving requires. */
+function answered() {
+  const state = referenceState();
+  for (const question of healthQuestions(state)) state.draft.extras.health.answers[question.id] = 'no';
+  return state;
+}
+
 describe('section summaries', () => {
   it('match the folded panels of the reference scenario', () => {
-    const state = referenceState();
+    const state = answered();
     expect(summary(state, 'patient')).toBe('Maria Lopez · Apr 12, 1954');
     expect(summary(state, 'helper')).toBe('Ana Lopez · Daughter or son · (313) 555-0142');
     expect(summary(state, 'vaccines')).toBe('Flu (Fluzone High-Dose) · COVID-19 (Spikevax) · RSV');
     expect(summary(state, 'insurance')).toBe('Medicare · number added');
-    expect(summary(state, 'extras')).toBe('Health questions answered · Address added');
+    expect(summary(state, 'extras')).toBe('Health questions answered');
     expect(summary(state, 'sign')).toBe('Check, then sign to finish');
   });
 
@@ -51,8 +59,11 @@ describe('section summaries', () => {
     ];
     expect(summary(state, 'vaccines')).toBe('Flu · COVID-19');
 
-    state.draft.vaccines = { selections: [], notSure: true };
+    state.draft.vaccines = { selections: [], notSure: true, decisions: {}, talkAbout: {} };
     expect(summary(state, 'vaccines')).toBe('Not sure yet. The pharmacist will go through it.');
+
+    state.draft.vaccines = { selections: [], notSure: false, decisions: { covid: 'askAtVisit' }, talkAbout: {} };
+    expect(summary(state, 'vaccines')).toBe('Ask at the visit: COVID-19');
   });
 
   it('insurance: none, not sure, typed, and photos', () => {
@@ -90,25 +101,35 @@ describe('section summaries', () => {
     expect(summary(state, 'extras')).toBe('Skipped for now');
 
     state.draft.extras = {
-      ...referenceState().draft.extras,
+      ...answered().draft.extras,
       phone: '(313) 555-0199',
-      remindByEmail: true,
-      race: 'prefer-not',
+      race: ['asian', 'white'],
     };
+    // Insurance is billed here, so the address was asked under Insurance, not in this section.
+    expect(summary(state, 'extras')).toBe('Health questions answered · Phone added · Race added');
+    state.draft.insurance.has = 'no';
     expect(summary(state, 'extras')).toBe(
-      'Health questions answered · Address added · Phone added · Reminder added · Race added',
+      'Health questions answered · Address added · Phone added · Race added',
     );
+  });
+
+  it('extras: says when changed vaccines brought new health questions', () => {
+    const state = answered();
+    // Answers saved for the reference vaccines; "not sure" asks the whole list.
+    state.draft.vaccines = { selections: [], notSure: true, decisions: {}, talkAbout: {} };
+    expect(summary(state, 'extras')).toMatch(/^Health questions: \d+ new questions to answer$/);
   });
 
   it('sign: names the signer once signed', () => {
     const state = referenceState();
     state.draft.signature = {
       signerName: 'Ana Lopez',
-      signerRole: 'helper',
-      method: 'typed',
-      drawing: null,
+      signerRole: 'helper', method: 'typed', drawing: null,
       signedAt: '2026-11-14T12:00:00.000Z',
-      consentVersion: 'draft-2026-11',
+      consentVersion: 'draft-2026-12',
+      consentText: 'I confirm.',
+      termsVersion: 'terms-2026-08-08',
+      vis: [],
       userAgent: 'test',
     };
     expect(summary(state, 'sign')).toBe('Signed by Ana Lopez');

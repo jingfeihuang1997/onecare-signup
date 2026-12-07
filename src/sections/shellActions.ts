@@ -1,4 +1,5 @@
 import { createContext, type ReactNode } from 'react';
+import type { SectionId } from '../types';
 
 /**
  * What the shell gives a section for its bottom row of buttons. Option A supplies only
@@ -18,6 +19,8 @@ export interface ShellActions {
    * list; in option A the folded panels above are the review, so it supplies nothing.
    */
   reviewList?: ReactNode;
+  /** Opens another section, for example one the Sign section lists as not finished. */
+  openSection?: (section: SectionId) => void;
 }
 
 export const ShellActionsContext = createContext<ShellActions | null>(null);

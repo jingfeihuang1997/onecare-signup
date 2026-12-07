@@ -64,27 +64,43 @@ describe('buildSignature', () => {
   const context = {
     now: new Date('2026-11-14T15:30:00.000Z'),
     userAgent: 'TestBrowser/1.0',
-    consentVersion: 'draft-2026-11',
+    consentVersion: 'draft-2026-12',
+    consentText: 'I confirm that I am Maria Lopez.',
+    termsVersion: 'terms-2026-08-08',
   };
 
-  it('records signer name, role, method, ISO timestamp, consent version and user agent', () => {
+  it('records the signer, the time, the consent text and versions, and each VIS edition', () => {
     expect(buildSignature(referenceState().draft, context)).toEqual({
-      signerName: 'Ana Lopez',
-      signerRole: 'helper',
+      signerName: 'Maria Lopez',
+      signerRole: 'patient',
+      signedAt: '2026-11-14T15:30:00.000Z',
+      consentVersion: 'draft-2026-12',
+      consentText: 'I confirm that I am Maria Lopez.',
+      termsVersion: 'terms-2026-08-08',
+      vis: [
+        { vaccineId: 'rsv', edition: '2025-01-31' },
+        { vaccineId: 'flu', edition: '2025-01-31' },
+        { vaccineId: 'covid', edition: '2025-01-31' },
+      ],
+      userAgent: 'TestBrowser/1.0',
       method: 'typed',
       drawing: null,
-      signedAt: '2026-11-14T15:30:00.000Z',
-      consentVersion: 'draft-2026-11',
-      userAgent: 'TestBrowser/1.0',
     });
   });
 
-  it('keeps the drawing for a drawn signature, and needs a signer', () => {
+  it('a drawn signature keeps the drawing, and needs one', () => {
     const { draft } = referenceState();
-    draft.sign = { ...draft.sign, method: 'drawn', drawing: 'data:image/png;base64,DRAWN' };
-    expect(buildSignature(draft, context)?.drawing).toBe('data:image/png;base64,DRAWN');
+    draft.sign = { ...draft.sign, method: 'drawn', drawing: null };
+    expect(buildSignature(draft, context)).toBeNull();
+    draft.sign.drawing = 'data:image/png;base64,DRAWN';
+    expect(buildSignature(draft, context)).toMatchObject({ method: 'drawn', drawing: 'data:image/png;base64,DRAWN' });
+  });
 
-    draft.sign.signerRole = null;
+  it('needs a signer and a typed name', () => {
+    const { draft } = referenceState();
+    draft.sign.signerName = ' ';
+    expect(buildSignature(draft, context)).toBeNull();
+    draft.sign = { ...draft.sign, signerName: 'Maria Lopez', signerRole: null };
     expect(buildSignature(draft, context)).toBeNull();
   });
 });

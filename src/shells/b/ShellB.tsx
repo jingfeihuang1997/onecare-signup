@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Header,
+  Note,
   Pass,
   PassPart,
   ReviewList,
@@ -25,7 +26,9 @@ import {
 } from '../../sections';
 import type { AppConfig } from '../../app/config';
 import {
+  clinicClosed,
   hasHelper,
+  missingSections,
   nextSection,
   patientCallName,
   patientFullName,
@@ -146,7 +149,11 @@ function StartB() {
         <h1 className="oc-h1">{t('b.start.title')}</h1>
         <PassCard position="start" />
         <LanguagePicker />
-        <StartSection titleSize="normal" onOpen={(section) => navigate(stepPath(section))} />
+        {clinicClosed(state.clinic, config.now()) && state.clinic ? (
+          <Note>{t('clinic.closed', { pharmacy: state.clinic.pharmacy.name, phone: state.clinic.pharmacy.phone })}</Note>
+        ) : (
+          <StartSection titleSize="normal" onOpen={(section) => navigate(stepPath(section))} />
+        )}
         {clinic ? <p className="oc-small">{clinic.help}</p> : null}
       </main>
     </>
@@ -215,6 +222,8 @@ function StepB() {
       onBack: () => navigate(previous ? stepPath(previous) : START),
       titlesSubViews: true,
       reviewList,
+      // From Sign, a step opens and comes back to Sign when it is done.
+      openSection: (section) => navigate(`${stepPath(section)}?return=sign`),
     };
   }, [step, state, t, language, dispatch, navigate, returnTo]);
 
@@ -224,6 +233,10 @@ function StepB() {
 
   // A step that does not exist on this path, for example "And who are you?" for "Me".
   if (!step) return <Navigate to={stepPath('patient')} replace />;
+  // Sign-up closes the day after the clinic: back to Start, which says so (as in A).
+  if (clinicClosed(state.clinic, config.now()) && !state.draft.confirmationId) return <Navigate to={START} replace />;
+  // After a reload some answers are not kept: say so on every step until they are given again.
+  const restoredGaps = state.draft.restored && missingSections(state, config).length > 0;
 
   const name = patientCallName(state.draft);
   const { lookup, forWhom } = state.draft;
@@ -264,6 +277,7 @@ function StepB() {
             {title}
           </h1>
           <WhyWeAsk>{sectionWhy(step)}</WhyWeAsk>
+          {restoredGaps ? <Note warn>{t('restored.notice')}</Note> : null}
           <ShellActionsContext.Provider value={actions}>
             <SectionView section={step} />
           </ShellActionsContext.Provider>

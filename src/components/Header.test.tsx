@@ -21,7 +21,7 @@ describe('Header', () => {
     // The mark is decorative: the name is written beside it.
     const logo = container.querySelector('svg.oc-logo');
     expect(logo).toHaveAttribute('aria-hidden', 'true');
-    expect(logo?.parentElement).toHaveTextContent('Powered byOneCare');
+    expect(logo?.parentElement).toHaveTextContent('Powered byThe One Care');
   });
 
   it('steps the root font size through 100, 112, 125 and 140 percent', async () => {

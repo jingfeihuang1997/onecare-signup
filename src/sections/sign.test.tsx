@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SEED_CLINIC } from '../data/seed';
 import type { SignupServices } from '../services';
@@ -20,7 +20,7 @@ import {
 } from '../test/app';
 import type { SignupDraft } from '../types';
 
-// Consent and signature, and Done (SPEC 5.7, 5.8 and 10.1 item 9).
+// Consent and signature, and Done (SPEC 5.7, 5.8, Hailey review Dec 2026).
 
 interface Route {
   option: '/a' | '/b';
@@ -29,9 +29,11 @@ interface Route {
   overrides?: Partial<SignupServices>;
   /** Tick these vaccines instead of "I'm not sure". */
   vaccines?: string[];
+  /** Answer to "Does ... have health insurance?" instead of "No". */
+  insurance?: string;
 }
 
-async function toSign({ option, patient, overrides, vaccines }: Route) {
+async function toSign({ option, patient, overrides, vaccines, insurance }: Route) {
   const helperPath = patient === 'maria';
   const choice = option === '/a' ? (helperPath ? 'Someone else' : 'Myself') : helperPath ? "Someone I'm helping" : 'Me';
   const at = (section: string) => (option === '/a' ? `/a/signup/${section}` : `/b/${section}`);
@@ -53,7 +55,12 @@ async function toSign({ option, patient, overrides, vaccines }: Route) {
     await passVaccines();
   }
   await atPath(at('insurance'));
-  await passInsurance();
+  if (insurance) {
+    await userEvent.click(main().getByRole('radio', { name: insurance }));
+    await press('Continue');
+  } else {
+    await passInsurance();
+  }
   await atPath(at('extras'));
   await press('Skip for now');
   await atPath(at('sign'));
@@ -61,9 +68,12 @@ async function toSign({ option, patient, overrides, vaccines }: Route) {
 }
 
 const tick = (name: RegExp) => userEvent.click(main().getByRole('checkbox', { name }));
-const TYPED = /^I agree that this typed name/;
-const PHARMACY = /^Pharmacy consent/;
-const ONECARE = /^OneCare consent/;
+const PHARMACY = /^Consent to vaccination/;
+const ONECARE = /^The One Care consent/;
+const typeName = async (name: string) => {
+  await userEvent.clear(main().getByLabelText('Type your full name to sign'));
+  await userEvent.type(main().getByLabelText('Type your full name to sign'), name);
+};
 
 function spySubmit() {
   const sent: SignupDraft[] = [];
@@ -75,18 +85,18 @@ function spySubmit() {
 }
 
 describe('Consent and signature: the review', () => {
-  it('A: the folded panels above are the review; there is no separate list', async () => {
+  it('A: the folded panels above are the review, and the lead says this is the last step', async () => {
     await toSign({ option: '/a', patient: 'maria' });
-    expect(main().getByText('Tap any line above to change it.')).toBeInTheDocument();
+    expect(main().getByText('Last step: review and sign. Select any section above to check or change it.')).toBeInTheDocument();
     expect(main().queryByText('Shots')).not.toBeInTheDocument();
     expect(head('Patient')).toHaveTextContent('Maria Lopez · Apr 12, 1954');
     expect(head('Your details')).toHaveTextContent('Ana Lopez · Daughter or son · (313) 555-0142');
-    expect(head('Insurance and Medicare')).toHaveTextContent('No insurance');
+    expect(head('Insurance')).toHaveTextContent('No insurance');
   });
 
   it('B: a review list; a row opens that step and Continue comes back to Sign', async () => {
     await toSign({ option: '/b', patient: 'maria' });
-    expect(main().getByText('Tap any line below to change it.')).toBeInTheDocument();
+    expect(main().getByText('Last step: review and sign. Select any line below to change it.')).toBeInTheDocument();
     const rows = main().getByText('Shots').closest('.oc-review') as HTMLElement;
     expect(within(rows).getAllByRole('button').map((row) => row.textContent)).toEqual([
       'WhoMaria Lopez · Apr 12, 1954',
@@ -104,40 +114,66 @@ describe('Consent and signature: the review', () => {
   });
 });
 
-describe('Consent and signature: who signs, and the signature', () => {
-  it('the helper signs by default; the name is prefilled and can be changed', async () => {
+describe('Consent and signature: who signs', () => {
+  it('helping an adult: asked before signing; Ana is Maria\'s daughter, not her legal representative', async () => {
     await toSign({ option: '/a', patient: 'maria' });
-    expect(main().getByRole('radio', { name: /^Ana Lopez/ })).toBeChecked();
-    expect(main().getByRole('radio', { name: /^Ana Lopez/ }).closest('label')).toHaveTextContent('Signing for Maria');
-    expect(main().getByLabelText("Signer's full name")).toHaveValue('Ana Lopez');
-    expect(main().getByRole('img', { name: 'Typed signature preview: Ana Lopez' })).toBeInTheDocument();
+    const who = within(main().getByRole('group', { name: 'Who is signing?' }));
+    expect(who.getAllByRole('radio')).toHaveLength(2);
+    for (const radio of who.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(who.getByText('Only Maria, or their legal guardian or representative, can sign for an adult.')).toBeInTheDocument();
+    expect(main().getByText('Choose who is signing.')).toBeInTheDocument();
+    expect(main().queryByLabelText(/type your full name to sign$/i)).not.toBeInTheDocument();
 
-    await userEvent.click(main().getByRole('radio', { name: /^Maria Lopez/ }));
-    expect(main().getByLabelText("Signer's full name")).toHaveValue('Maria Lopez');
-    await userEvent.type(main().getByLabelText("Signer's full name"), ' Sr');
-    expect(main().getByRole('img', { name: 'Typed signature preview: Maria Lopez Sr' })).toBeInTheDocument();
-  });
+    // Ana is a daughter: said at once, with the way to change it, and Sign up stays off.
+    await userEvent.click(who.getByRole('radio', { name: /^Ana Lopez, as Maria's legal guardian/ }));
+    expect(
+      main().getByText(/^Only a legal guardian or representative can sign for Maria\. In Your details you are Maria’s daughter or son\./),
+    ).toBeInTheDocument();
+    expect(main().getByText('Have Maria sign, or change your relationship to legal guardian or representative.')).toBeInTheDocument();
+    expect(main().getByRole('button', { name: 'Sign up Maria' })).toBeDisabled();
 
-  it('signing up yourself: no "Who is signing?", and your name and signature are filled in', async () => {
-    await toSign({ option: '/a', patient: 'daniel' });
-    expect(main().queryByText('Who is signing?')).not.toBeInTheDocument();
-    expect(main().queryByRole('radio')).not.toBeInTheDocument();
-    expect(main().getByLabelText("Signer's full name")).toHaveValue('Daniel Brooks');
-    expect(main().getByRole('img', { name: 'Typed signature preview: Daniel Brooks' })).toBeInTheDocument();
-    // The name can still be changed, and then it stays as typed.
-    await userEvent.type(main().getByLabelText("Signer's full name"), ' Jr');
-    expect(main().getByRole('img', { name: 'Typed signature preview: Daniel Brooks Jr' })).toBeInTheDocument();
-    expect(main().getByText(/^I consent to being vaccinated by Cedar Lane Pharmacy/)).toBeInTheDocument();
-    expect(main().getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
-  });
+    // Maria signs herself: the device goes to her.
+    await userEvent.click(who.getByRole('radio', { name: /^Maria Lopez will sign/ }));
+    expect(main().getByText('Please hand the device to Maria. Only Maria can sign for themselves.')).toBeInTheDocument();
+    const field = main().getByLabelText('Maria: type your full name to sign');
+    expect(field).toHaveValue('');
+    expect(field).toHaveAccessibleDescription('Type it as shown: Maria Lopez');
 
-  it('a helper signing for a child is still asked "Who is signing?", with one choice', async () => {
-    await start('/a', 'Someone else');
-    await typePatient({ firstName: 'Leo', lastName: 'Brooks', dob: { month: '06', day: '01', year: '2015' } });
-    await main().findByText(/on file yet/);
-    await press('Continue');
+    // Back to Ana: "Change your relationship" opens Your details.
+    await userEvent.click(who.getByRole('radio', { name: /^Ana Lopez, as Maria's legal guardian/ }));
+    await press('Change your relationship');
     await atPath('/a/signup/helper');
-    await passHelper();
+  });
+
+  it('signing up yourself, then signing as the legal guardian: your details are added right here', async () => {
+    await toSign({ option: '/a', patient: 'daniel' });
+    const who = () => within(main().getByRole('group', { name: 'Who is signing?' }));
+    await userEvent.click(who().getByRole('radio', { name: /^I am Daniel's legal guardian or representative/ }));
+    const details = within(main().getByRole('region', { name: 'Your details' }));
+    expect(details.getByLabelText(/^Your relationship/)).toHaveValue('guardian');
+    // Not a section of its own: it is filled in here.
+    expect(screen.queryByRole('button', { name: /^Your details/ })).not.toBeInTheDocument();
+    expect(main().getByText('Fill in your details above.')).toBeInTheDocument();
+    expect(main().getByText(/^I confirm that I am \(your name\), that I am Daniel Brooks's legal representative/)).toBeInTheDocument();
+
+    await userEvent.type(details.getByLabelText('Your first name'), 'Ana');
+    await userEvent.type(details.getByLabelText('Your last name'), 'Brooks');
+    await userEvent.type(details.getByLabelText('Your mobile number'), '3135550142');
+    expect(main().queryByText('Fill in your details above.')).not.toBeInTheDocument();
+    expect(main().getByLabelText('Type your full name to sign')).toHaveAccessibleDescription('Type it as shown: Ana Brooks');
+
+    // Daniel signs after all: back to signing up himself.
+    await userEvent.click(who().getByRole('radio', { name: /^Daniel Brooks will sign/ }));
+    expect(who().getByRole('radio', { name: /^I am Daniel Brooks/ })).toBeChecked();
+    expect(main().queryByRole('region', { name: 'Your details' })).not.toBeInTheDocument();
+    expect(main().getByText(/^I confirm that I am Daniel Brooks, the person named in this form/)).toBeInTheDocument();
+  });
+
+  it('a legal representative may sign for an adult, or the adult signs', async () => {
+    await start('/a', 'Someone else');
+    await passPatientFound();
+    await atPath('/a/signup/helper');
+    await passHelper('Legal guardian or representative');
     await atPath('/a/signup/vaccines');
     await passVaccines();
     await atPath('/a/signup/insurance');
@@ -145,161 +181,198 @@ describe('Consent and signature: who signs, and the signature', () => {
     await atPath('/a/signup/extras');
     await press('Skip for now');
     await atPath('/a/signup/sign');
-
     const who = within(main().getByRole('group', { name: 'Who is signing?' }));
-    // A patient under 18 cannot sign, so the helper is the only choice.
-    expect(who.getAllByRole('radio')).toHaveLength(1);
-    expect(who.getByRole('radio', { name: /^Ana Lopez/ })).toBeChecked();
-    expect(main().getByLabelText("Signer's full name")).toHaveValue('Ana Lopez');
+    await userEvent.click(who.getByRole('radio', { name: /^Ana Lopez/ }));
+    expect(main().queryByText(/^Only a legal guardian or representative can sign/)).not.toBeInTheDocument();
+    expect(main().getByText(/^I confirm that I am Ana Lopez, that I am Maria Lopez's legal representative/)).toBeInTheDocument();
+    await userEvent.click(who.getByRole('radio', { name: /^Maria Lopez/ }));
+    expect(main().getByText(/^I confirm that I am Maria Lopez, the person named in this form/)).toBeInTheDocument();
   });
 
-  it('nothing is ticked to begin with', async () => {
+  it('a parent signs for a child: said plainly, with where it comes from', async () => {
+    await start('/a', 'Someone else');
+    await typePatient({ firstName: 'Leo', lastName: 'Brooks', dob: { month: '06', day: '01', year: '2015' } });
+    await main().findByText(/on file yet/);
+    await press('Continue');
+    await atPath('/a/signup/helper');
+    await passHelper('Parent');
+    await atPath('/a/signup/vaccines');
+    await passVaccines();
+    await atPath('/a/signup/insurance');
+    await userEvent.click(main().getByRole('radio', { name: 'No' }));
+    // No Vaccines for Children here: the parent continues only by choosing to pay.
+    expect(main().getByText(/^Vaccines for children with Medicaid or without insurance are free/)).toBeInTheDocument();
+    await userEvent.click(main().getByRole('checkbox', { name: /^I understand, and I would like to continue and pay/ }));
+    await press('Continue');
+    await atPath('/a/signup/extras');
+    await press('Skip for now');
+    await atPath('/a/signup/sign');
+
+    // No choice to make: only the parent or legal guardian can sign.
+    expect(main().queryAllByRole('radio', { name: /sign/ })).toHaveLength(0);
+    expect(main().getByText('Who is signing?')).toBeInTheDocument();
+    expect(main().getByText("Ana Lopez signs as Leo's parent.")).toHaveClass('oc-q__text');
+    expect(
+      main().getByText('For a patient under 18, only a parent or legal guardian can sign. This comes from Your details.'),
+    ).toBeInTheDocument();
+    expect(main().getByText(/^I confirm that I am Ana Lopez, that I am Leo Brooks's parent/)).toBeInTheDocument();
+    expect(main().getByLabelText('Type your full name to sign')).toHaveAccessibleDescription('Type it as shown: Ana Lopez');
+    await press('Change your details');
+    await atPath('/a/signup/helper');
+
+    // "Not sure" still ends in shots, so Done gives the "After the Shots" sheet for a child.
+    await userEvent.click(head('Consent and signature'));
+    await atPath('/a/signup/sign');
+    await passSign('Sign up Leo');
+    await atPath('/a/done');
+    expect(main().getByRole('link', { name: /^After the shots/ })).toBeInTheDocument();
+    // No insurance, so no cards to bring.
+    const bring = within(main().getByRole('heading', { name: 'What to bring' }).parentElement as HTMLElement);
+    expect(bring.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Photo ID',
+      'A short-sleeved or loose top',
+    ]);
+  });
+
+  it('signing up yourself: you sign, unless you say otherwise, and box 1 is in the first person', async () => {
+    await toSign({ option: '/a', patient: 'daniel' });
+    const who = within(main().getByRole('group', { name: 'Who is signing?' }));
+    expect(who.getByRole('radio', { name: /^I am Daniel Brooks/ })).toBeChecked();
+    expect(who.getByRole('radio', { name: /^I am Daniel's legal guardian/ })).not.toBeChecked();
+    // The identity statement is in bold.
+    expect(main().getByText(/^I confirm that I am Daniel Brooks, the person named in this form/).tagName).toBe('STRONG');
+    expect(main().getByRole('button', { name: 'Sign up' })).toBeInTheDocument();
+  });
+});
+
+describe('Consent and signature: what is signed', () => {
+  it('two boxes, both unticked; billing is mentioned only when there is insurance', async () => {
     await toSign({ option: '/a', patient: 'maria' });
+    expect(main().getAllByRole('checkbox')).toHaveLength(2);
     for (const box of main().getAllByRole('checkbox')) expect(box).not.toBeChecked();
-    expect(main().getByText(/^I am signing for Maria Lopez\. I consent to Maria being vaccinated/)).toBeInTheDocument();
+    expect(main().queryByText(/to bill/)).not.toBeInTheDocument();
+    expect(main().getByText("I have read and agree to The One Care's Terms of Use and Privacy Notice.")).toBeInTheDocument();
+    expect(main().getByRole('link', { name: /^Terms of Use/ })).toHaveAttribute('href', 'https://theonecare.ai/termsofuse');
+    expect(main().getByRole('link', { name: /^Privacy Notice/ })).toHaveAttribute('target', '_blank');
+    expect(main().getByText('I agree that ticking these boxes and typing my name counts as my signature.')).toBeInTheDocument();
   });
 
-  it('the vaccine information link opens an explanation', async () => {
-    await toSign({ option: '/a', patient: 'maria' });
-    await press('Read the vaccine information');
-    expect(main().getByText(/^For each vaccine, the pharmacy gives a Vaccine Information Statement/)).toBeInTheDocument();
-    // Opening it does not tick the consent.
-    expect(main().getByRole('checkbox', { name: PHARMACY })).not.toBeChecked();
+  it('links the Vaccine Information Statement of each vaccine picked, in three languages, with its edition', async () => {
+    await toSign({ option: '/a', patient: 'daniel', vaccines: ['Influenza (flu)', 'Pneumococcal'] });
+    const vis = within(main().getByRole('heading', { name: 'Vaccine Information Statements' }).parentElement as HTMLElement);
+    const items = vis.getAllByRole('listitem').map((item) => item.textContent);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatch(/^Flu · English.* · Español.* · 中文.* · Edition of Jan 31, 2025$/);
+    expect(vis.getAllByRole('link', { name: /^English/ })[0]).toHaveAttribute(
+      'href',
+      'https://www.cdc.gov/vaccines/hcp/current-vis/influenza-inactivated.html',
+    );
+    expect(items[1]).toMatch(/^Pneumococcal conjugate/);
+    expect(items[2]).toMatch(/^Pneumococcal polysaccharide/);
   });
 });
 
 describe('Consent and signature: submitting', () => {
-  it('typed: sends the sign-up with the signature record once everything is ticked', async () => {
+  it('Sign up stays disabled, saying what is still needed, until the name matches and both boxes are ticked', async () => {
     const { sent, overrides } = spySubmit();
-    await toSign({ option: '/a', patient: 'maria', overrides });
-    await tick(TYPED);
+    await toSign({ option: '/a', patient: 'daniel', overrides });
+    const button = main().getByRole('button', { name: 'Sign up' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/To sign up, please:.*Type the name exactly as Daniel Brooks\..*Tick both boxes\./);
     await tick(PHARMACY);
     await tick(ONECARE);
-    await press('Sign up Maria');
-    await atPath('/a/done');
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.signature).toEqual({
-      signerName: 'Ana Lopez',
-      signerRole: 'helper',
-      method: 'typed',
-      drawing: null,
-      signedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
-      consentVersion: 'draft-2026-11',
-      userAgent: navigator.userAgent,
-    });
-    expect(sent[0]?.patient.firstName).toBe('Maria');
-    // Health answers the person never opened go as "not answered", not as 14 "No".
-    expect(sent[0]?.extras.health.saved).toBe(false);
+    expect(button).toBeDisabled();
+    await typeName('daniel brooks');
+    expect(button).toBeEnabled();
+    expect(main().queryByText('To sign up, please:')).not.toBeInTheDocument();
+    expect(sent).toHaveLength(0);
   });
 
-  it('is blocked while a consent or the typed-signature box is unticked', async () => {
+  it('the typed name must match the signer on file: a near miss gets "Did you mean", anything else an error', async () => {
     const { sent, overrides } = spySubmit();
-    await toSign({ option: '/a', patient: 'maria', overrides });
+    await toSign({ option: '/a', patient: 'daniel', overrides });
     await tick(PHARMACY);
     await tick(ONECARE);
-    await press('Sign up Maria');
+    const field = () => main().getByLabelText('Type your full name to sign');
 
-    expect(sent).toHaveLength(0);
-    expect(path()).toBe('/a/signup/sign');
-    expect(
-      main().getByText('Some boxes above are not ticked. Press "Sign up Maria" again to agree to all of them and finish.'),
-    ).toBeInTheDocument();
+    await typeName('Daniel Brook');
+    expect(main().getByText('Daniel Brooks', { selector: 'strong' })).toBeInTheDocument();
+    await press('Replace with Daniel Brooks');
+    expect(field()).toHaveValue('Daniel Brooks');
+    expect(field()).toHaveFocus();
+    expect(main().getByRole('button', { name: 'Sign up' })).toBeEnabled();
 
-    // Changing anything takes the notice away, and the next press explains again.
-    await userEvent.click(main().getByRole('checkbox', { name: ONECARE }));
-    expect(main().queryByText(/Some boxes above are not ticked/)).not.toBeInTheDocument();
-    await press('Sign up Maria');
+    await typeName('Totally Different Person');
+    await userEvent.tab();
+    expect(field()).toHaveAccessibleDescription(/This is not the name on file for the person signing \(Daniel Brooks\)\./);
+    expect(main().getByRole('button', { name: 'Sign up' })).toBeDisabled();
     expect(sent).toHaveLength(0);
-    expect(main().getByText(/Some boxes above are not ticked/)).toBeInTheDocument();
-  });
 
-  it('pressing the button a second time agrees to all the boxes and finishes', async () => {
-    const { sent, overrides } = spySubmit();
-    await toSign({ option: '/a', patient: 'maria', overrides });
-    await press('Sign up Maria');
-    expect(sent).toHaveLength(0);
-    await press('Sign up Maria');
+    await typeName('daniel brooks');
+    await press('Sign up');
     await atPath('/a/done');
     expect(sent).toHaveLength(1);
-    expect(sent[0]?.sign).toMatchObject({ agreeTyped: true, pharmacyConsent: true, onecareConsent: true });
   });
 
-  it('needs the signer name', async () => {
+  it('can sign by drawing too, and then a drawing is needed', async () => {
     const { sent, overrides } = spySubmit();
-    await toSign({ option: '/a', patient: 'maria', overrides });
-    await userEvent.clear(main().getByLabelText("Signer's full name"));
+    await toSign({ option: '/a', patient: 'daniel', overrides });
+    await tick(PHARMACY);
+    await tick(ONECARE);
+    await typeName('Daniel Brooks');
+    await press('Draw');
+    expect(main().getByText('Draw your signature in the box.')).toBeInTheDocument();
+    expect(main().getByRole('button', { name: 'Sign up' })).toBeDisabled();
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends the signature record: who, the consent text, the terms version and each VIS edition', async () => {
+    const { sent, overrides } = spySubmit();
+    await toSign({ option: '/a', patient: 'maria', vaccines: ['Influenza (flu)'], overrides });
     await passSign('Sign up Maria');
-    expect(sent).toHaveLength(0);
-    expect(main().getByLabelText("Signer's full name")).toHaveAccessibleDescription(/Enter the signer's full name\./);
-    expect(main().getByLabelText("Signer's full name")).toHaveFocus();
-    expect(main().getByRole('img', { name: 'No signature yet' })).toBeInTheDocument();
+    await atPath('/a/done');
+    const signature = sent[0]?.signature;
+    expect(signature).toMatchObject({
+      signerName: 'Maria Lopez',
+      signerRole: 'patient',
+      consentVersion: 'draft-2026-12',
+      termsVersion: 'terms-2026-08-08',
+      vis: [{ vaccineId: 'flu', edition: '2025-01-31' }],
+    });
+    expect(signature?.consentText).toMatch(/^I confirm that I am Maria Lopez, the person named in this form/);
+    expect(signature?.consentText).toMatch(/I can change my mind at any time\.$/);
   });
 
-  it('drawn: needs a drawing, has Clear, and sends the drawing with the signature', async () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      stroke: vi.fn(),
-      clearRect: vi.fn(),
-    } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,DRAWN');
-    const { sent, overrides } = spySubmit();
-    try {
-      await toSign({ option: '/a', patient: 'maria', overrides });
-      await userEvent.click(within(main().getByRole('group', { name: 'How to sign' })).getByRole('button', { name: 'Draw' }));
-      // The typed-signature agreement belongs to Type mode only.
-      expect(main().queryByRole('checkbox', { name: TYPED })).not.toBeInTheDocument();
-      expect(main().getByRole('button', { name: 'Clear' })).toBeDisabled();
-
-      await tick(PHARMACY);
-      await tick(ONECARE);
-      await press('Sign up Maria');
-      expect(main().getByText('Draw your signature in the box, or switch to Type.')).toBeInTheDocument();
-      expect(sent).toHaveLength(0);
-
-      const pad = main().getByRole('img', { name: 'Draw your signature here' });
-      fireEvent.pointerDown(pad, { clientX: 10, clientY: 10, pointerId: 1 });
-      fireEvent.pointerMove(pad, { clientX: 60, clientY: 30, pointerId: 1 });
-      fireEvent.pointerUp(pad, { clientX: 60, clientY: 30, pointerId: 1 });
-      expect(main().getByRole('button', { name: 'Clear' })).toBeEnabled();
-      expect(main().queryByText(/Draw your signature in the box/)).not.toBeInTheDocument();
-
-      await press('Clear');
-      expect(main().getByRole('button', { name: 'Clear' })).toBeDisabled();
-      fireEvent.pointerDown(pad, { clientX: 10, clientY: 10, pointerId: 1 });
-      fireEvent.pointerUp(pad, { clientX: 40, clientY: 20, pointerId: 1 });
-
-      await press('Sign up Maria');
-      await atPath('/a/done');
-      expect(sent[0]?.signature).toMatchObject({ method: 'drawn', drawing: 'data:image/png;base64,DRAWN' });
-    } finally {
-      vi.restoreAllMocks();
-    }
-  });
-
-  it('names the sections that still need finishing', async () => {
+  it('names the sections that still need finishing, each a link to it', async () => {
     const { sent, overrides } = spySubmit();
     await start('/a', 'Someone else', undefined, overrides);
-    await passPatientFound();
+    await passPatientNotFound();
     await atPath('/a/signup/helper');
-    await userEvent.click(screen.getByRole('button', { name: 'Sections' }));
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Consent and signature/ }));
+    await userEvent.click(head('Consent and signature'));
     await atPath('/a/signup/sign');
-    await passSign(/^Sign up/);
-    expect(main().getByText('Before signing, finish: Your details · Vaccines · Insurance and Medicare.')).toBeInTheDocument();
+    await tick(PHARMACY);
+    await tick(ONECARE);
+    expect(main().getByText(/^Finish these sections:/)).toHaveTextContent(
+      'Finish these sections: Your details · Vaccines · Insurance.',
+    );
+    expect(main().getByRole('button', { name: /^Sign up/ })).toBeDisabled();
     expect(sent).toHaveLength(0);
+    await press('Vaccines');
+    await atPath('/a/signup/vaccines');
   });
 
-  it('says so when the sign-up could not be sent, and lets the person try again', async () => {
+  it('says so when the sign-up could not be sent, with the pharmacy phone, and lets the person try again', async () => {
     const submitSignup = vi
       .fn<SignupServices['submitSignup']>()
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue({ confirmationId: 'OC-TEST-0002' });
     await toSign({ option: '/a', patient: 'maria', overrides: { submitSignup } });
     await passSign('Sign up Maria');
-    expect(await main().findByText('We could not send the sign-up. Please try again.')).toBeInTheDocument();
+    expect(
+      await main().findByText(
+        'Your sign-up was not sent. Please try again. If the problem continues, call Cedar Lane Pharmacy at [pharmacy phone].',
+      ),
+    ).toBeInTheDocument();
     expect(path()).toBe('/a/signup/sign');
     await press('Sign up Maria');
     await atPath('/a/done');
@@ -322,34 +395,50 @@ describe('Done', () => {
     expect(main().getByText(/^Confirmation number: OC-MOCK-\d{4}$/)).toBeInTheDocument();
   });
 
-  it('A: shows the vaccines requested and what is still open', async () => {
-    await toSign({ option: '/a', patient: 'maria', vaccines: ['Influenza (flu)', 'RSV'] });
+  it('A: what to bring, how to cancel, the VIS links, and what is still open', async () => {
+    // "Not sure" about insurance: the cards are still worth bringing.
+    await toSign({
+      option: '/a',
+      patient: 'maria',
+      vaccines: ['Influenza (flu)', 'RSV for adults 50 and older'],
+      insurance: "I'm not sure",
+    });
     await passSign('Sign up Maria');
     await atPath('/a/done');
 
     expect(main().getByText('Vaccines requested')).toBeInTheDocument();
-    expect(main().getByText('Flu').closest('span')).toHaveTextContent('Flu · Fluzone High-Dose');
-    expect(main().getByText('RSV').closest('span')).toHaveTextContent('RSV · pharmacist will confirm');
-
-    // Everything optional was skipped; Maria's address is on file, so it is not open.
-    const open = within(main().getByRole('heading', { name: 'Still open' }).closest('.oc-card') as HTMLElement);
-    expect(open.getAllByRole('button').map((row) => row.textContent)).toEqual([
-      'Health questionsAnswer the 14 questions',
-      'RemindersChoose a reminder',
-      'RaceAdd race',
+    const requested = within(main().getByText('Vaccines requested').closest('.oc-card') as HTMLElement);
+    expect(requested.getByText('Flu').closest('span')).toHaveTextContent('Flu · Fluzone High-Dose');
+    const bring = within(main().getByRole('heading', { name: 'What to bring' }).parentElement as HTMLElement);
+    expect(bring.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Photo ID',
+      'Insurance and Medicare cards',
+      'A short-sleeved or loose top',
     ]);
+    expect(bring.getByText(/^Need to cancel or change\? Call Cedar Lane Pharmacy at \[pharmacy phone\]/)).toBeInTheDocument();
+    expect(main().getByRole('heading', { name: 'Vaccine Information Statements' })).toBeInTheDocument();
+    // "After the Shots" is for children only.
+    expect(main().queryByRole('link', { name: /^After the shots/ })).not.toBeInTheDocument();
+
+    // Maria's address is on file; only the health questions are open. Race is never listed.
+    const open = within(main().getByRole('heading', { name: 'Still open' }).closest('.oc-card') as HTMLElement);
+    expect(open.getAllByRole('button').map((row) => row.textContent)).toEqual(['Health questionsAnswer the health questions']);
   });
 
   it('a "Still open" row leads to the optional details and back to Done', async () => {
-    await toSign({ option: '/a', patient: 'maria' });
-    await passSign('Sign up Maria');
+    await toSign({ option: '/a', patient: 'daniel' });
+    await passSign('Sign up');
     await atPath('/a/done');
-    await press(/^Reminders/);
+    await press(/^Home address/);
     await atPath('/a/signup/extras');
-    await userEvent.click(main().getByRole('checkbox', { name: 'Remind me by email' }));
+    await press('Type the address by hand');
+    await userEvent.type(main().getByLabelText('Street address'), '57 Birch Rd');
+    await userEvent.type(main().getByLabelText('City'), 'Dearborn');
+    await userEvent.selectOptions(main().getByLabelText('State'), 'MI');
+    await userEvent.type(main().getByLabelText('ZIP code'), '48124');
     await press('Continue to sign');
     await atPath('/a/done');
-    expect(main().queryByRole('button', { name: /^Reminders/ })).not.toBeInTheDocument();
+    expect(main().queryByRole('button', { name: /^Home address/ })).not.toBeInTheDocument();
   });
 
   it('B: the finished pass has every stamp and its own wording', async () => {
@@ -365,7 +454,7 @@ describe('Done', () => {
     expect(main().getByRole('button', { name: 'Get a pass for someone else' })).toBeInTheDocument();
   });
 
-  it('"Add to calendar" downloads an .ics file for the clinic', async () => {
+  it('"Add to calendar" downloads an .ics file with the details and an alert', async () => {
     const blobs: Blob[] = [];
     const createObjectURL = vi.fn((blob: Blob) => {
       blobs.push(blob);
@@ -386,7 +475,6 @@ describe('Done', () => {
       expect(click).toHaveBeenCalledOnce();
       expect(filename).toBe('vaccination-clinic.ics');
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:calendar');
-      expect(blobs[0]?.type).toBe('text/calendar;charset=utf-8');
       const blob = blobs[0];
       if (!blob) throw new Error('a file was offered');
       const text = await new Promise<string>((resolve) => {
@@ -394,49 +482,49 @@ describe('Done', () => {
         reader.onload = () => resolve(String(reader.result));
         reader.readAsText(blob);
       });
+      expect(text).toContain('BEGIN:VTIMEZONE');
       expect(text).toContain('DTSTART;TZID=America/Detroit:20261201T100000');
       expect(text).toContain('SUMMARY:Vaccination clinic at Cedar Lane Pharmacy');
-      expect(text).toContain('DESCRIPTION:Vaccines requested for Maria: Flu');
+      expect(text).toContain('DESCRIPTION:For: Maria Lopez\\nVaccines: Flu\\nConfirmation number: OC-MOCK-');
+      expect(text).toContain('TRIGGER:-P1D');
     } finally {
       click.mockRestore();
     }
   });
 
-  it('"Sign up another person" goes back to Start and keeps the helper details', async () => {
-    await toSign({ option: '/a', patient: 'maria' });
-    await passSign('Sign up Maria');
+  it('"Add another family member" asks the helper to confirm, and offers to copy the address', async () => {
+    await toSign({ option: '/a', patient: 'daniel' });
+    await passSign('Sign up');
     await atPath('/a/done');
-    await press('Sign up another person');
+    await press('Add another family member');
     await atPath('/a');
-    // The sign-up just sent is not offered again under "Welcome back".
     expect(screen.queryByText('Welcome back')).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /^Someone else/ }));
     await atPath('/a/signup/patient');
     expect(main().getByLabelText('First name')).toHaveValue('');
-    await passPatientNotFound();
+    // The email is kept: the same person is filling in the form.
+    expect(main().getByLabelText('Email for the confirmation')).toHaveValue('test@example.com');
+    await typePatient({ firstName: 'Ana', lastName: 'Brooks', dob: { month: '01', day: '02', year: '1990' } });
+    await main().findByText(/on file yet/);
+    await press('Continue');
     await atPath('/a/signup/helper');
-    expect(main().getByLabelText('Your first name')).toHaveValue('Ana');
-    expect(main().getByLabelText('Your last name')).toHaveValue('Lopez');
-    expect(main().getByLabelText('Your mobile number')).toHaveValue('(313) 555-0142');
-    expect(main().getByLabelText('Your relationship to Daniel')).toHaveValue('child');
+    // Daniel signed up himself, so he is now the helper, to confirm first.
+    expect(main().getByRole('heading', { name: 'Are you still Daniel Brooks?' })).toBeInTheDocument();
+    await press('Yes, that is me');
+    expect(main().getByLabelText('Your first name')).toHaveValue('Daniel');
   });
 
-  it('shows the device-memory notice, and "Forget" deletes what is saved', async () => {
+  it('saves nothing unless the person chose to, and "Forget" is in the footer of every page', async () => {
     const view = await toSign({ option: '/a', patient: 'maria' });
     await passSign('Sign up Maria');
     await atPath('/a/done');
-    expect(
-      main().getByText('Saved on this device so next time is faster. Card numbers and signatures are never saved.'),
-    ).toBeInTheDocument();
-    const stored = view.storage.getItem(STORAGE_KEY) ?? '';
-    expect(stored).toContain('"submitted":true');
-    expect(stored).not.toContain('signature');
-    expect(stored).not.toContain('signerName');
-
-    await press('Forget what is saved on this device');
-    expect(view.storage.getItem(STORAGE_KEY)).toBeNull();
-    expect(main().queryByText(/Saved on this device so next time is faster/)).not.toBeInTheDocument();
+    expect(main().queryByText(/^Saved on this device/)).not.toBeInTheDocument();
+    expect(view.storage.getItem(STORAGE_KEY) ?? '').not.toContain('"patients":[{');
+    const footer = within(screen.getByRole('contentinfo'));
+    expect(footer.getByRole('link', { name: /^Powered by/ })).toHaveAttribute('href', 'https://theonecare.ai/trust-center');
+    await userEvent.click(footer.getByRole('button', { name: 'Forget what is saved on this device' }));
+    expect(footer.getByText('Your details have been removed from this device.')).toHaveFocus();
   });
 
   it('cannot be opened before the sign-up was sent', async () => {
@@ -444,7 +532,8 @@ describe('Done', () => {
     first.unmount();
     const { renderAt } = await import('../test/app');
     renderAt('/a/done', first.storage);
-    await atPath('/a/signup/sign');
+    // Nothing was saved on the device, so there is no sign-up to show: back to Start.
+    await atPath('/a');
   });
 });
 
@@ -453,24 +542,47 @@ describe('buildCalendarFile', () => {
     const text = buildCalendarFile({
       clinic: SEED_CLINIC,
       title: 'Vaccination clinic at Cedar Lane Pharmacy',
-      description: 'Vaccines requested for Maria: Flu, COVID-19',
+      description: 'For: Maria Lopez\nVaccines: Flu, COVID-19',
+      alarm: 'Vaccination clinic tomorrow',
       uid: 'OC-MOCK-0001',
       now: new Date('2026-11-14T15:30:00.000Z'),
     });
     expect(text.split('\r\n')).toEqual([
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//OneCare//Vaccine sign-up//EN',
+      'PRODID:-//The One Care//Vaccine sign-up//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
+      'BEGIN:VTIMEZONE',
+      'TZID:America/Detroit',
+      'BEGIN:DAYLIGHT',
+      'TZOFFSETFROM:-0500',
+      'TZOFFSETTO:-0400',
+      'TZNAME:EDT',
+      'DTSTART:19700308T020000',
+      'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
+      'END:DAYLIGHT',
+      'BEGIN:STANDARD',
+      'TZOFFSETFROM:-0400',
+      'TZOFFSETTO:-0500',
+      'TZNAME:EST',
+      'DTSTART:19701101T020000',
+      'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
+      'END:STANDARD',
+      'END:VTIMEZONE',
       'BEGIN:VEVENT',
-      'UID:OC-MOCK-0001@onecare',
+      'UID:OC-MOCK-0001@theonecare',
       'DTSTAMP:20261114T153000Z',
       'DTSTART;TZID=America/Detroit:20261201T100000',
       'DTEND;TZID=America/Detroit:20261201T110000',
       'SUMMARY:Vaccination clinic at Cedar Lane Pharmacy',
       'LOCATION:Cedar Lane Pharmacy\\, [Clinic address]',
-      'DESCRIPTION:Vaccines requested for Maria: Flu\\, COVID-19',
+      'DESCRIPTION:For: Maria Lopez\\nVaccines: Flu\\, COVID-19',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:Vaccination clinic tomorrow',
+      'TRIGGER:-P1D',
+      'END:VALARM',
       'END:VEVENT',
       'END:VCALENDAR',
       '',

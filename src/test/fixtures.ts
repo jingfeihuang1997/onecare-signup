@@ -5,7 +5,13 @@ import { defaultConfig } from '../app/config';
 import { createEmptyDraft, type SignupState } from '../state/draft';
 import type { DateOfBirth, SignupDraft, VaccineStatus } from '../types';
 
-export const testConfig: AppConfig = { ...defaultConfig, mockDelayMs: 0, lookupDelayMs: 0 };
+// The seed clinic is on Dec 1, 2026: tests run as if it were Nov 20, 2026.
+export const testConfig: AppConfig = {
+  ...defaultConfig,
+  mockDelayMs: 0,
+  lookupDelayMs: 0,
+  now: () => new Date(2026, 10, 20, 12),
+};
 
 /** One status per vaccine, filling "no record" where the seed says nothing. */
 export function fullStatuses(known: readonly VaccineStatus[]): VaccineStatus[] {
@@ -67,18 +73,22 @@ export function referenceState(): SignupState {
           { vaccineId: 'covid', product: { kind: 'product', productId: 'spikevax' }, keptAfterWarning: false },
         ],
         notSure: false,
+        decisions: {},
+        talkAbout: {},
       },
       insurance: {
         ...draft.insurance,
         has: 'yes',
         kind: 'medicare',
-        medicareNumber: '1EG4-TE5-MK73',
+        medicareNumber: '1EG4-TE5-MK72',
         ssnLast4: '6789',
         entry: 'manual',
+        // RSV is picked, so Medicare asks for the drug plan card: Maria has none.
+        partD: { ...draft.insurance.partD, has: 'no' },
       },
       extras: {
         ...draft.extras,
-        health: { saved: true, answers: draft.extras.health.answers },
+        health: { ...draft.extras.health, saved: true },
         address: {
           kind: 'entered',
           street: '1420 Maple St',
@@ -88,17 +98,20 @@ export function referenceState(): SignupState {
           zip: '48104',
         },
       },
+      // Ana is Maria's daughter, not her legal representative, so Maria signs herself.
       sign: {
-        signerRole: 'helper',
-        signerName: 'Ana Lopez',
+        signerRole: 'patient',
+        signerName: 'Maria Lopez',
         method: 'typed',
         drawing: null,
-        agreeTyped: true,
+        fromSelf: false,
         pharmacyConsent: true,
         onecareConsent: true,
       },
       confirmed: ['patient', 'helper', 'vaccines', 'insurance', 'extras'],
       currentSection: 'sign',
+      // Ana chose to save these details on this device.
+      saveOnDevice: true,
     },
   };
 }

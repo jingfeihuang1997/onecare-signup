@@ -15,14 +15,15 @@ describe('translate', () => {
   it('uses the chosen language', () => {
     expect(translate('es', 'common.continue')).toBe('Continuar');
     expect(translate('zh-Hans', 'common.continue')).toBe('继续');
-    expect(translate('es', 'health.q1')).toBe('¿Está enfermo hoy?');
+    // Neutral wording, so it does not change with the patient's sex (Hailey review).
+    expect(translate('es', 'health.adult.q1')).toBe('¿Se siente mal hoy?');
   });
 
   it('uses the wording of a copy variant where there is one, in every language', () => {
     expect(translate('en', 'start.self', undefined, 'pass')).toBe('Me');
     expect(translate('en', 'start.selfSub', undefined, 'pass')).toBe('I am the one getting the vaccine');
     expect(translate('es', 'start.other', undefined, 'pass')).toBe('Para alguien a quien ayudo');
-    expect(translate('zh-Hans', 'sign.lead', undefined, 'pass')).toBe('点下面任意一行可以修改。');
+    expect(translate('zh-Hans', 'sign.lead', undefined, 'pass')).toBe('最后一步：核对并签名。点击下面任意一行可以修改。');
   });
 });
 
@@ -54,15 +55,25 @@ describe.each(LANGUAGES)('the %s dictionary', (language) => {
 
 describe('translations that need professional review', () => {
   const expected = [
-    ...Array.from({ length: 14 }, (_, index) => `health.q${index + 1}`),
-    'sign.agreeTyped',
-    'sign.onecareConsentText',
-    'sign.pharmacyConsentText',
-    'sign.pharmacyConsentText.self',
-    'sign.pressAgain',
+    ...Array.from({ length: 14 }, (_, index) => `health.adult.q${index + 1}`),
+    ...Array.from({ length: 14 }, (_, index) => `health.adult.q${index + 1}.other`),
+    ...Array.from({ length: 16 }, (_, index) => `health.child.q${index + 1}`),
+    'extras.reminder.textConsent',
+    'sign.billing.other',
+    'sign.billing.self',
+    'sign.box1.other',
+    'sign.box1.self',
+    'sign.box2',
+    'sign.changeMind',
+    'sign.esign',
+    'sign.esign.drawn',
+    'sign.identity.other',
+    'sign.identity.self',
+    'sign.visLater',
+    'sign.visShown',
   ].sort();
 
-  it.each(['es', 'zh-Hans'] as const)('%s: the 14 health questions and the consents are marked', (language) => {
+  it.each(['es', 'zh-Hans'] as const)('%s: the health questions and the consents are marked', (language) => {
     const marked = KEYS.filter((key) => needsReview(DICTIONARIES[language][key])).sort();
     expect(marked).toEqual(expected);
   });

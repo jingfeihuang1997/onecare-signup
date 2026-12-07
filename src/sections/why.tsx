@@ -4,6 +4,7 @@ import { ExtrasWhy } from './ExtrasSection';
 import { HelperWhy } from './HelperSection';
 import { InsuranceWhy } from './InsuranceSection';
 import { PatientWhy } from './PatientSection';
+import { SignWhy } from './SignSection';
 
 /**
  * The content of the "Why we ask" row a shell puts under the section title, or undefined
@@ -19,6 +20,8 @@ export function sectionWhy(section: SectionId): ReactNode {
       return <InsuranceWhy />;
     case 'extras':
       return <ExtrasWhy />;
+    case 'sign':
+      return <SignWhy />;
     default:
       return undefined;
   }

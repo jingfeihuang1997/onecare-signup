@@ -6,6 +6,7 @@ import {
   SignupProvider,
   createDeviceMemory,
   draftFromStored,
+  readTabDraftId,
   type DeviceMemory,
 } from '../state';
 import type { SignupDraft } from '../types';
@@ -19,12 +20,17 @@ interface Props {
 
 const START_PATHS = ['/', '/a', '/b'];
 
-/** The unfinished sign-up saved most recently on this device for this clinic, if any. */
+/**
+ * The sign-up to continue after a refresh: the one this tab had open, else the unfinished one
+ * saved most recently on this device for this clinic, if any. Several drafts can be saved
+ * ("Welcome back" lists them), so a refresh must not swap in another person's.
+ */
 function latestDraft(memory: DeviceMemory, clinicToken: string): SignupDraft | undefined {
   const data = memory.read();
-  const entry = data.patients
-    .filter((item) => item.clinicToken === clinicToken && !item.submitted)
-    .sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
+  const open = data.patients.filter((item) => item.clinicToken === clinicToken && !item.submitted);
+  const tabId = readTabDraftId();
+  const entry =
+    open.find((item) => item.id === tabId) ?? [...open].sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
   return entry ? draftFromStored(entry, data.helper) : undefined;
 }
 

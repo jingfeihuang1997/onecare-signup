@@ -1,21 +1,20 @@
-import referenceHtml from '../../docs/reference/A10-Health.html?raw';
 import { en, formatClinicDate, formatClinicTime, formatDate, translate } from '../i18n';
 import { parseDob, toIsoDate } from '../state/dates';
-import { isAllowedAtAge, MOCK_AGE_RULES } from './ageRules';
-import { defaultHealthAnswers, HEALTH_QUESTION_KEYS } from './healthQuestions';
+import { ADULT_QUESTIONS, CHILD_QUESTIONS, pregnancyPossible } from './healthQuestions';
 import { RELATIONSHIPS } from './relationships';
 import { SEED_CLINIC, SEED_HELPER, SEED_MARIA, SEED_NEW_PATIENT, SEED_RECORDS } from './seed';
 import { getVaccine, VACCINE_IDS, VACCINES } from './vaccines';
 
 describe('vaccine catalog', () => {
-  it('has the 16 vaccines of SPEC 5.3, each once', () => {
+  it('has the 16 vaccines of SPEC 5.3, plus RSV during pregnancy as its own choice', () => {
     const spec = [
       'flu', 'covid', 'tdap', 'shingles', 'pneumococcal', 'rsv', 'hepb', 'mmr',
-      'varicella', 'hpv', 'menacwy', 'dtap', 'hib', 'rotavirus', 'polio', 'hepa',
+      'varicella', 'hpv', 'menacwy', 'dtap', 'hib', 'rotavirus', 'polio', 'hepa', 'rsvPregnancy',
     ];
-    expect(VACCINES).toHaveLength(16);
+    expect(VACCINES).toHaveLength(17);
     expect([...VACCINE_IDS].sort()).toEqual([...spec].sort());
-    expect(new Set(VACCINES.map((vaccine) => vaccine.displayOrder)).size).toBe(16);
+    expect(new Set(VACCINES.map((vaccine) => vaccine.displayOrder)).size).toBe(17);
+    expect(getVaccine('rsvPregnancy').products.map((product) => product.name)).toEqual(['Abrysvo (Pfizer)']);
   });
 
   it('has a name, a short name and "Why it matters" copy for every vaccine', () => {
@@ -28,26 +27,23 @@ describe('vaccine catalog', () => {
     expect(getVaccine('covid').products[0]?.name).toBe('Spikevax (Moderna)');
   });
 
-  it('reaches every vaccine at some age under the mock rules', () => {
-    for (const id of VACCINE_IDS) {
-      const ages = Array.from({ length: 101 }, (_, age) => age);
-      expect(ages.some((age) => isAllowedAtAge(MOCK_AGE_RULES, id, age))).toBe(true);
-    }
-  });
 });
 
 describe('health questions', () => {
-  it('has 14 questions that all start as No', () => {
-    expect(HEALTH_QUESTION_KEYS).toHaveLength(14);
-    expect(defaultHealthAnswers()).toEqual(Array(14).fill('no'));
+  it('has the 14 adult and 16 child questions of the June 2026 checklists, each with its wording', () => {
+    expect(ADULT_QUESTIONS).toHaveLength(14);
+    expect(CHILD_QUESTIONS).toHaveLength(16);
+    for (const question of [...ADULT_QUESTIONS, ...CHILD_QUESTIONS]) expect(en[question.text]).toBeTruthy();
+    expect(en['health.adult.q1']).toBe('Are you sick today?');
+    expect(en['health.child.q1']).toBe('Is {name} sick today?');
   });
 
-  it('uses the exact wording of docs/reference/A10-Health.html', () => {
-    const reference = [...referenceHtml.matchAll(/<p class="oc-q__text">(\d+)\. ([^<]*)<\/p>/g)].map(
-      (match) => match[2],
-    );
-    expect(reference).toHaveLength(14);
-    expect(HEALTH_QUESTION_KEYS.map((key) => en[key])).toEqual(reference);
+  it('asks about pregnancy only when it could apply', () => {
+    expect(pregnancyPossible(76, 'female')).toBe(false);
+    expect(pregnancyPossible(7, 'male')).toBe(false);
+    expect(pregnancyPossible(30, 'male')).toBe(false);
+    expect(pregnancyPossible(30, 'female')).toBe(true);
+    expect(pregnancyPossible(30, 'prefer-not')).toBe(true);
   });
 });
 
@@ -65,7 +61,7 @@ describe('seed data', () => {
     expect(`${SEED_MARIA.firstName} ${SEED_MARIA.lastName}`).toBe('Maria Lopez');
     expect(birth && formatDate(toIsoDate(birth), 'en')).toBe('Apr 12, 1954');
     expect(`${SEED_HELPER.firstName} ${SEED_HELPER.lastName}`).toBe('Ana Lopez');
-    expect(SEED_CLINIC.offeredVaccines).toHaveLength(16);
+    expect(SEED_CLINIC.offeredVaccines).toHaveLength(17);
   });
 
   it('keeps placeholders visible instead of inventing values', () => {

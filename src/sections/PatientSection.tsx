@@ -1,25 +1,28 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
+  Choice,
   DateOfBirthField,
   Field,
   Note,
   ReasonList,
   ReviewList,
   SelectField,
+  Suggestion,
   type ReviewRow,
 } from '../components';
 import { SEX_OPTIONS } from '../data/demographics';
-import { RELATIONSHIPS } from '../data/relationships';
 import { formatDate, useI18n } from '../i18n';
 import {
   calendarDay,
   capitalizeFirst,
   compareDates,
   emailOwner,
+  emailSuggestion,
   fieldRules,
   isEmail,
   isFilled,
+  isName,
   parseDob,
   patientCallName,
   patientFullName,
@@ -35,6 +38,7 @@ import { useValidation } from './useValidation';
 const IDS = {
   firstName: 'patient-first-name',
   lastName: 'patient-last-name',
+  preferredName: 'patient-preferred-name',
   dob: 'patient-dob',
   sex: 'patient-sex',
   email: 'patient-email',
@@ -45,21 +49,29 @@ function isEmptyDob(dob: DateOfBirth): boolean {
   return !dob.month && !dob.day && !dob.year;
 }
 
-/** "Why we ask" for the Patient section. */
+/** "Why we ask" for the Patient section. Worded to the patient, or about them by name. */
 export function PatientWhy() {
   const { t } = useI18n();
+  const { state } = useSignup();
+  const self = state.draft.forWhom === 'self';
+  const name = patientCallName(state.draft) || t('patient.emailOwner.patientNoName');
   return (
     <ReasonList
-      draft
       items={[
-        { field: t('patient.name'), reason: t('reason.patient.name') },
+        { field: t('patient.name'), reason: self ? t('reason.patient.name') : t('reason.patient.name.other', { name }) },
         { field: t('patient.preferredName'), reason: t('reason.patient.preferredName') },
-        { field: t('dob.legend'), reason: t('reason.patient.dob') },
+        { field: t('dob.legend'), reason: self ? t('reason.patient.dob') : t('reason.patient.dob.other', { name }) },
         { field: t('patient.sex'), reason: t('reason.patient.sex') },
         { field: t('patient.email'), reason: t('reason.patient.email') },
       ]}
     />
   );
+}
+
+/** Names accept letters in any language, accents, spaces, hyphens and apostrophes. */
+function nameError(value: string, missing: string, invalid: string): string | null {
+  if (!isFilled(value)) return missing;
+  return isName(value) ? null : invalid;
 }
 
 /**
@@ -68,10 +80,15 @@ export function PatientWhy() {
  */
 export function PatientSection() {
   const { t, language } = useI18n();
-  const { state, dispatch, config } = useSignup();
+  const { state, dispatch, config, memory } = useSignup();
   const { draft } = state;
   const { patient, lookup } = draft;
   const lookupRun = usePatientLookup();
+  // Choosing No, or nothing, removes anything saved before: saving is opt-in.
+  const saveNo = draft.saveOnDevice !== true;
+  useEffect(() => {
+    if (saveNo && memory.enabled) memory.forgetDraft(draft.id);
+  }, [saveNo, memory, draft.id]);
   // True while the person is changing a field of a record that was found.
   const [editing, setEditing] = useState(false);
 
@@ -88,8 +105,9 @@ export function PatientSection() {
         ? t('error.dobFuture')
         : null;
   const errors = {
-    firstName: isFilled(patient.firstName) ? null : t('error.firstName'),
-    lastName: isFilled(patient.lastName) ? null : t('error.lastName'),
+    firstName: nameError(patient.firstName, t('error.firstName'), t('error.name')),
+    lastName: nameError(patient.lastName, t('error.lastName'), t('error.name')),
+    preferredName: !isFilled(patient.preferredName) || isName(patient.preferredName) ? null : t('error.name'),
     dob: dobError,
     sex: patient.sex ? null : t('error.sex'),
     email: isEmail(patient.email) ? null : t('error.email'),
@@ -122,8 +140,7 @@ export function PatientSection() {
     <Note>{self ? t('patient.minorNote.self') : t('patient.minorNote', { name })}</Note>
   ) : null;
 
-  // Whose email it is, worded for the person filling in the form.
-  // "Mine" first, then the same relationships as in "Your relationship to [name]".
+  // Whose email it is (Hailey review, Dec 2026): "Mine", "[Name]'s" or "Someone else's".
   const mine: EmailOwner = self ? 'patient' : 'helper';
   const owners: { id: EmailOwner; label: string }[] = [
     { id: mine, label: t('patient.emailOwner.mine') },
@@ -135,8 +152,11 @@ export function PatientSection() {
             label: name ? t('patient.emailOwner.patient', { name }) : t('patient.emailOwner.patientNoName'),
           },
         ]),
-    ...RELATIONSHIPS.map((item) => ({ id: item.id, label: t(item.label) })),
+    { id: 'other', label: t('patient.emailOwner.other') },
   ];
+  const suggestion = emailSuggestion(patient.email);
+  // Saving on this device is opt-in and asked once, here (Hailey review, Dec 2026).
+  const askSave = config.deviceMemory && memory.enabled;
   // A choice that is not in this list (the form changed hands) falls back to "Mine".
   const chosen = emailOwner(state);
   const owner = owners.some((item) => item.id === chosen) ? chosen : mine;
@@ -147,6 +167,7 @@ export function PatientSection() {
       <SelectField
         id={IDS.sex}
         label={t('patient.sex')}
+        autoComplete="sex"
         value={patient.sex ?? ''}
         error={validation.shown('sex')}
         onChange={(event) => dispatch({ type: 'patient/update', patch: { sex: event.target.value || null } })}
@@ -171,6 +192,17 @@ export function PatientSection() {
           value={patient.email}
           hint={t('patient.emailHint')}
           error={validation.shown('email')}
+          after={
+            suggestion ? (
+              <Suggestion
+                value={suggestion}
+                onReplace={() => {
+                  dispatch({ type: 'patient/update', patch: { email: suggestion } });
+                  focusSoon(IDS.email);
+                }}
+              />
+            ) : null
+          }
           onChange={(event) => dispatch({ type: 'patient/update', patch: { email: event.target.value } })}
           onBlur={() => validation.touch('email')}
         />
@@ -191,6 +223,28 @@ export function PatientSection() {
           ))}
         </SelectField>
       </div>
+      {askSave ? (
+        <fieldset className="oc-fieldset">
+          <legend className="oc-label">{t('save.legend')}</legend>
+          <span className="oc-hint">{t('save.hint')}</span>
+          <div className="oc-choices">
+            <Choice
+              kind="radio"
+              name="save-on-device"
+              title={t('save.no')}
+              checked={draft.saveOnDevice === false}
+              onChange={() => dispatch({ type: 'draft/update', patch: { saveOnDevice: false } })}
+            />
+            <Choice
+              kind="radio"
+              name="save-on-device"
+              title={t('save.yes')}
+              checked={draft.saveOnDevice === true}
+              onChange={() => dispatch({ type: 'draft/update', patch: { saveOnDevice: true } })}
+            />
+          </div>
+        </fieldset>
+      ) : null}
     </>
   );
 
@@ -320,11 +374,14 @@ export function PatientSection() {
         />
       </div>
       <Field
+        id={IDS.preferredName}
         label={t('patient.preferredName')}
         optional
+        error={validation.shown('preferredName')}
+        onBlur={() => validation.touch('preferredName')}
         autoComplete="off"
         autoCapitalize="words"
-        placeholder={self ? t('patient.preferredPlaceholder.self') : t('patient.preferredPlaceholder')}
+        hint={self ? t('patient.preferredHint.self') : t('patient.preferredHint')}
         value={patient.preferredName}
         onChange={(event) =>
           dispatch({ type: 'patient/update', patch: { preferredName: capitalizeFirst(event.target.value) } })

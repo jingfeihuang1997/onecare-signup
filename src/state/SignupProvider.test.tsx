@@ -25,6 +25,7 @@ function Probe() {
         type="button"
         onClick={() => {
           dispatch({ type: 'start/choose', forWhom: 'other' });
+          dispatch({ type: 'draft/update', patch: { saveOnDevice: true } });
           dispatch({
             type: 'patient/update',
             patch: { firstName: 'Maria', lastName: 'Lopez', dob: { month: '04', day: '12', year: '1954' } },
@@ -55,7 +56,7 @@ describe('SignupProvider', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fill' }));
     expect(screen.getByTestId('sections')).toHaveTextContent('patient,helper,vaccines,insurance,extras,sign');
     expect(screen.getByTestId('summary')).toHaveTextContent('Maria Lopez · Apr 12, 1954');
-    // The draft reached device memory.
+    // The draft reached device memory: the person chose to save it.
     expect(storage.getItem(STORAGE_KEY)).toContain('"firstName":"Maria"');
   });
 

@@ -20,8 +20,10 @@ body{margin:0}
 .oc{
   --ground:#F6F5F1; --surface:#FFFFFF; --ink:#17201B; --muted:#4C5751;
   --soft:#E1E4DD; --edge:#7C867F; --edge-w:1.5px; --panel-border:1px solid #D6D8D2;
-  --primary:#1E5B45; --primary-deep:#123B2C; --on-primary:#FFFFFF;
-  --tint:#E3EFE8; --selected:#F5FAF7;
+  --primary:#1E5B45; --primary-deep:#123B2C; --primary-press:#0C2A1F; --on-primary:#FFFFFF;
+  --tint:#E3EFE8; --tint-press:#CFE3D7; --selected:#F5FAF7;
+  /* Fields filled in from a card photo, tinted like browser autofill */
+  --autofill:#E8F0FE; --autofill-edge:#5B7DB1;
   --accent:#1E5B45; --on-accent:#FFFFFF;
   --warn:#FFF1CC; --warn-edge:#A87B12; --note:#FFF1CC;
   --error:var(--warn-edge); --error-bg:var(--warn); --focus:var(--ink);
@@ -47,6 +49,12 @@ body{margin:0}
   --accent:#F7C548; --on-accent:#14261D; --note:#DCE8FA;
   --radius:18px; --radius-btn:18px; --lift:0 4px 0 #14261D; --lift-pressed:0 1px 0 #14261D;
   --font:'Lexend',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+/* Option A after the Hailey review (Dec 2026): a white page, very light gray only for
+   grouped panels, yellow for information and red for errors. */
+.oc--a{
+  --ground:#FFFFFF; --panel-bg:#F5F5F5;
+  --error:#B42318; --error-bg:#FEF3F2; --note:#FFF1CC;
 }
 .oc--phone{width:390px;max-width:100%}
 .oc--page{min-height:100vh;min-height:100dvh}
@@ -75,6 +83,11 @@ body{margin:0}
 /* Top bar: header and progress stay in place while the page scrolls under them */
 .oc-top{position:sticky;top:0;z-index:4;background:var(--ground)}
 .oc--b .oc-top:has(.oc-stamps){padding-bottom:var(--gap-sm)}
+@media (max-width:600px){
+  /* One full-width primary button per screen on a phone. */
+  .oc--a .oc-actions > .oc-btn--primary{flex:1 1 100%}
+  html[data-text-large] .oc-top{position:static}
+}
 @media (max-height:520px),(max-width:260px){
   /* On a very short or very narrow screen (or at high zoom) it would hide too much. */
   .oc-top{position:static}
@@ -109,7 +122,13 @@ button.oc-stamp{min-height:var(--tap);padding:2px 0;border:0;border-radius:var(-
 .oc-tag{display:inline-block;margin-left:2px;padding:1px var(--gap-sm);border-radius:8px;background:var(--tint);font-size:var(--fs-xs);font-weight:700;color:var(--primary-deep);vertical-align:middle}
 .oc-stack{display:flex;flex-direction:column;gap:var(--gap)}
 .oc-stack--tight{gap:var(--gap-sm)}
+.oc-stack--xs{gap:var(--gap-xs)}
 .oc-divider{width:100%;height:0;margin:0;border:0;border-top:1px solid var(--soft)}
+/* Spacing follows the structure, largest to smallest (Dec 2026 review):
+   sections 24px apart > parts of a section 16px either side of a divider > fields 12px >
+   lines that belong together 8px > a field's own label, box, hint and suggestion 4px. */
+.oc--a .oc-content{gap:var(--gap-lg)}
+:is(.oc-panel__body,.oc-content) > hr.oc-divider{margin:var(--gap-xs) 0}
 
 /* Card (clinic summary, grouped content) */
 .oc-card{display:flex;flex-direction:column;gap:var(--gap-xs);padding:var(--pad);background:var(--surface);border:var(--panel-border);border-radius:var(--radius)}
@@ -153,18 +172,32 @@ button.oc-stamp{min-height:var(--tap);padding:2px 0;border:0;border-radius:var(-
 .oc-input--short{width:150px;max-width:100%;letter-spacing:4px}
 .oc-hint{font-size:var(--fs-sm);color:var(--muted)}
 .oc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:var(--gap)}
-.oc-dob{display:flex;gap:var(--gap-sm)}
+/* The date row wraps when the text is large, so the year is never cut off. */
+.oc-dob{display:flex;flex-wrap:wrap;gap:var(--gap-sm)}
+.oc-dob .oc-field{min-width:5.5em}
 .oc-dob .oc-field{flex:1 1 0}
 .oc-dob .oc-dob__month{flex:1.7 1 0}
 .oc-field.is-invalid .oc-input,.oc-fieldset.is-invalid .oc-input{border:2px solid var(--error);background:var(--error-bg)}
 .oc-error{display:flex;align-items:flex-start;gap:var(--gap-sm);margin:0;font-size:var(--fs-sm);font-weight:700;color:var(--ink)}
 .oc-error svg{flex:0 0 auto;margin-top:1px;color:var(--error)}
 
-/* Buttons */
+/* Buttons: three levels, so the main action always stands out.
+   Primary (.oc-btn--primary): filled green, the one main action of a screen.
+   Secondary (.oc-btn): white with a green border and green text, the same size as primary.
+   Tertiary (.oc-btn--tertiary): secondary at a smaller size, for small actions beside other
+   content ("Replace", "Forget what is saved on this device"). It keeps the 44px touch target.
+   Each level has hover, pressed, focus and disabled states (see "States" below). */
 .oc-btn{display:flex;align-items:center;justify-content:center;gap:var(--gap-sm);min-height:var(--ctl);padding:var(--gap-sm) var(--gutter);border:var(--edge-w) solid var(--primary);border-radius:var(--radius-btn);background:var(--surface);font-size:var(--fs-base);font-weight:700;color:var(--primary);text-decoration:none;text-align:center}
 .oc--b .oc-btn{border-color:var(--ink);color:var(--ink)}
 .oc-btn--primary,.oc--b .oc-btn--primary{background:var(--primary);color:var(--on-primary);box-shadow:var(--lift)}
 .oc-btn--small{min-height:var(--tap);padding:0 var(--pad);font-size:var(--fs-md)}
+.oc-btn--tertiary{align-self:flex-start;min-height:var(--tap);padding:0 var(--pad);font-size:var(--fs-sm);font-weight:600;box-shadow:none}
+.oc--b .oc-btn--tertiary{box-shadow:none}
+/* A suggestion under a field: "Did you mean …?" with a tertiary "Replace" beside it. */
+.oc-suggestion{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap-xs) var(--gap-sm);margin:0;font-size:var(--fs-sm)}
+.oc-suggestion .oc-btn--tertiary{align-self:center}
+/* A value filled in for the person (from a card photo), until they change it. */
+.oc-input.is-autofilled{background:var(--autofill);border-color:var(--autofill-edge)}
 .oc-btn--grow{flex:1 1 0}
 .oc-btn--link,.oc--b .oc-btn--link{justify-content:flex-start;min-height:var(--tap);padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font-size:var(--fs-base);color:var(--primary);text-decoration:underline;text-align:left}
 /* Back sits beside the main button; when the main label is too long for that ("Sign and get
@@ -217,6 +250,8 @@ button.oc-stamp{min-height:var(--tap);padding:2px 0;border:0;border-radius:var(-
 /* Reminders use their own colour in each theme (--note); a warning adds a border */
 .oc-note{margin:0;padding:var(--gap-sm) var(--pad);border-radius:var(--radius-ctl);background:var(--note);font-size:var(--fs-md)}
 .oc-note--warn{background:var(--warn);border:1.5px solid var(--warn-edge)}
+.oc-note--error{display:flex;align-items:flex-start;gap:var(--gap-sm);background:var(--error-bg);border:2px solid var(--error);font-weight:600}
+.oc-note--error > svg{flex:0 0 auto;margin-top:2px;color:var(--error)}
 
 /* Review rows: values readable without opening; tap a row to change it */
 .oc-review{display:flex;flex-direction:column;border:var(--edge-w) solid var(--edge);border-radius:var(--radius-ctl);background:var(--surface);overflow:hidden}
@@ -231,6 +266,9 @@ button.oc-stamp{min-height:var(--tap);padding:2px 0;border:0;border-radius:var(-
 .oc-seg__opt{flex:1 1 0;min-width:0;min-height:48px;padding:var(--gap-xs) var(--gap-sm);border:var(--edge-w) solid var(--edge);border-radius:var(--radius-ctl);background:var(--surface);font-size:var(--fs-base);font-weight:600}
 .oc-seg__opt.is-on{border:2px solid var(--primary);background:var(--tint);font-weight:700;color:var(--primary-deep)}
 .oc--b .oc-seg__opt.is-on{border-color:var(--ink);background:var(--accent);color:var(--on-accent)}
+.oc-seg__opt{display:inline-flex;align-items:center;justify-content:center;gap:var(--gap-xs)}
+/* A chosen answer is unmistakable: filled, with a check mark and the word. */
+.oc--a .oc-seg__opt.is-on{border-color:var(--primary);background:var(--primary);color:var(--on-primary)}
 
 /* Health question */
 .oc-q{display:flex;flex-direction:column;gap:var(--gap-sm);padding:var(--pad);border:var(--edge-w) solid var(--edge);border-radius:var(--radius-ctl);background:var(--surface)}
@@ -312,10 +350,28 @@ button.oc-stamp{min-height:var(--tap);padding:2px 0;border:0;border-radius:var(-
 .oc-choice:has(input:focus-visible) input,.oc-vax__label:has(input:focus-visible) input{outline:none}
 .oc-input:focus-visible{outline-offset:1px}
 .oc-btn,.oc-iconbtn,.oc-choice,.oc-seg__opt,.oc-panel__head,.oc-review__row,.oc-suggest__opt,.oc-nav__item,.oc-menu__item,.oc-vax__toggle,.oc-disc,.oc-input{transition:background-color .12s ease,border-color .12s ease,box-shadow .08s ease,transform .08s ease}
+/* Grouped panels on the white page of option A; fields inside them stay white. */
+.oc--a .oc-panel,.oc--a .oc-card{background:var(--panel-bg)}
+.oc--a .oc-card--tint{background:var(--tint)}
+.oc--a .oc-btn--primary{min-height:56px}
+.oc-q.is-invalid{border:2px solid var(--error)}
+/* "I'm not sure" is ticked: the list above is greyed out and cannot be used. */
+.oc-fieldset:disabled{opacity:.55}
+.oc-fieldset:disabled :disabled{opacity:1}
+.oc-list{display:flex;flex-direction:column;gap:var(--gap-xs);margin:0;padding-left:1.25em}
+.oc-vax__line{flex-basis:100%;font-size:var(--fs-sm);font-weight:400;color:var(--muted)}
+.oc-sample{display:block;width:100%;max-width:320px;height:auto}
+.oc-inline-link{padding:0;border:0;background:transparent;font:inherit;font-weight:700;color:var(--primary);text-decoration:underline;cursor:pointer}
+/* Footer: "Forget" and language help on the left, The One Care's credit at the bottom right */
+.oc-footer{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:var(--gap);width:100%;max-width:1200px;margin:auto auto 0;padding:var(--gap) clamp(16px,4vw,48px) var(--gap-lg);border-top:1px solid var(--soft)}
+.oc-footer__side{display:flex;flex-direction:column;gap:var(--gap-xs);min-width:0}
+.oc-footer__credit{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);margin-left:auto;font-size:var(--fs-sm);color:var(--muted);text-decoration:none}
+.oc-footer__credit strong{color:var(--ink)}
 @media (hover:hover){
-  .oc-btn:hover,.oc-iconbtn:hover,.oc-seg__opt:hover,.oc-menu__item:hover,.oc-nav__item:hover,.oc-vax__toggle:hover{background:var(--tint)}
-  .oc-btn--primary:hover,.oc--b .oc-btn--primary:hover{background:var(--primary-deep)}
-  .oc-btn--link:hover,.oc--b .oc-btn--link:hover{background:transparent;color:var(--primary-deep)}
+  .oc-footer__credit:hover strong{text-decoration:underline}
+  .oc-btn:not(:disabled):hover,.oc-iconbtn:not(:disabled):hover,.oc-seg__opt:hover,.oc-menu__item:hover,.oc-nav__item:hover,.oc-vax__toggle:hover{background:var(--tint)}
+  .oc-btn--primary:not(:disabled):hover,.oc--b .oc-btn--primary:not(:disabled):hover{background:var(--primary-deep);color:var(--on-primary)}
+  .oc-btn--link:not(:disabled):hover,.oc--b .oc-btn--link:not(:disabled):hover{background:transparent;color:var(--primary-deep)}
   .oc--b .oc-seg__opt.is-on:hover{background:var(--accent)}
   .oc-choice:hover,.oc-panel__head:hover,.oc-review__row:hover,.oc-suggest__opt:hover,.oc-vax__label:hover{background:var(--selected)}
   .oc-disc:hover{color:var(--primary-deep);text-decoration:underline}
@@ -323,6 +379,10 @@ button.oc-stamp{min-height:var(--tap);padding:2px 0;border:0;border-radius:var(-
   .oc-camera__btn:hover{text-decoration-thickness:3px}
 }
 .oc-btn:active,.oc-iconbtn:active,.oc-seg__opt:active,.oc-shutter:active{transform:translateY(1px)}
+/* Pressed: one step darker than hover at every level. */
+.oc-btn:not(:disabled):active{background:var(--tint-press)}
+.oc-btn--primary:not(:disabled):active,.oc--b .oc-btn--primary:not(:disabled):active{background:var(--primary-press)}
+.oc-btn--link:not(:disabled):active{background:transparent}
 .oc--b .oc-btn--primary:active,.oc--b .oc-choice--big:active{transform:translateY(3px);box-shadow:var(--lift-pressed)}
 .oc-btn--link:active{transform:none}
 .oc-choice:active,.oc-panel__head:active,.oc-review__row:active,.oc-suggest__opt:active,.oc-nav__item:active{background:var(--tint)}

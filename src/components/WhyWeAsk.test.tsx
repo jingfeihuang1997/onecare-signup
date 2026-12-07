@@ -6,7 +6,8 @@ describe('WhyWeAsk', () => {
   it('is a folded row followed by a divider', async () => {
     const { container } = render(
       <WhyWeAsk>
-        <ReasonList draft items={[{ field: 'Date of birth', reason: 'Used to find the record.' }]} />
+        <ReasonList
+      items={[{ field: 'Date of birth', reason: 'Used to find the record.' }]} />
       </WhyWeAsk>,
     );
     const row = screen.getByRole('button', { name: 'Why we ask' });
@@ -14,7 +15,6 @@ describe('WhyWeAsk', () => {
     expect(container.querySelector('.oc-why')?.lastElementChild).toHaveClass('oc-divider');
 
     await userEvent.click(row);
-    expect(screen.getByText('Draft wording, not yet approved.')).toBeInTheDocument();
     expect(screen.getByRole('term')).toHaveTextContent('Date of birth');
     expect(screen.getByRole('definition')).toHaveTextContent('Used to find the record.');
   });

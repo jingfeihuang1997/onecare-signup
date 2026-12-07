@@ -4,6 +4,7 @@ import type {
   DraftPosition,
   EmailOwner,
   EnteredAddress,
+  ReminderChoice,
   Helper,
   ProductChoice,
   RelationshipId,
@@ -24,10 +25,14 @@ import { createEmptyDraft } from './draft';
 //
 // May store:   language, text size, helper details, and per patient: first name, last name,
 //              preferred name, date of birth, the confirmation email and whose it is,
-//              vaccine selections, current section, home address, phone number,
-//              reminder choices with their phone and email.
+//              vaccine selections, current section, home address, phone number and the
+//              reminder choice.
 // Never store: last 4 of SSN, Medicare number, any insurance ID, card images,
-//              health answers, sex, race, signature.
+//              health answers, sex, race, ethnicity, signature.
+//
+// Saving is opt-in (Hailey review, Dec 2026): a draft is written only once the person
+// answered Yes to "Save these details on this device for next time?". Language and text
+// size are remembered either way: they are not personal details.
 
 export const STORAGE_KEY = 'onecare.signup.v1';
 export const MAX_AGE_DAYS = 30;
@@ -47,7 +52,8 @@ const POSITIONS: readonly DraftPosition[] = [
 const RESTORABLE_SECTIONS: readonly SectionId[] = ['patient', 'helper', 'vaccines'];
 const SECTION_IDS: readonly SectionId[] = ['patient', 'helper', 'vaccines', 'insurance', 'extras', 'sign'];
 const RELATIONSHIP_IDS: readonly RelationshipId[] = ['child', 'spouse', 'parent', 'guardian', 'other'];
-const EMAIL_OWNERS: readonly EmailOwner[] = ['patient', 'helper', ...RELATIONSHIP_IDS];
+const EMAIL_OWNERS: readonly EmailOwner[] = ['patient', 'helper', 'other'];
+const REMINDERS: readonly ReminderChoice[] = ['email', 'text', 'both', 'none'];
 
 export interface StoredPrefs {
   language?: Language;
@@ -80,10 +86,7 @@ export interface StoredPatient {
   confirmed: SectionId[];
   address: EnteredAddress | null;
   phone: string;
-  remindByEmail: boolean;
-  remindByText: boolean;
-  reminderPhone: string;
-  reminderEmail: string;
+  reminder: ReminderChoice;
 }
 
 export interface DeviceMemoryData {
@@ -102,6 +105,10 @@ export interface DeviceMemory {
   saveDraft(draft: SignupDraft): void;
   /** "Forget what is saved on this device": deletes the key. */
   forget(): void;
+  /** Removes one sign-up, for example when the person chose not to save it. */
+  forgetDraft(id: string): void;
+  /** Whether anything besides language and text size is saved. */
+  hasSaved(): boolean;
 }
 
 interface Options {
@@ -209,10 +216,7 @@ function pickPatient(value: unknown): StoredPatient | null {
     confirmed: pickSections(value.confirmed),
     address: pickAddress(value.address),
     phone: text(value.phone),
-    remindByEmail: value.remindByEmail === true,
-    remindByText: value.remindByText === true,
-    reminderPhone: text(value.reminderPhone),
-    reminderEmail: text(value.reminderEmail),
+    reminder: oneOf(value.reminder, REMINDERS) ?? 'email',
   };
 }
 
@@ -261,10 +265,7 @@ function storedPatient(draft: SignupDraft, savedAt: string): StoredPatient {
     confirmed: pickSections(draft.confirmed),
     address: pickAddress(draft.extras.address),
     phone: draft.extras.phone,
-    remindByEmail: draft.extras.remindByEmail,
-    remindByText: draft.extras.remindByText,
-    reminderPhone: draft.extras.reminderPhone,
-    reminderEmail: draft.extras.reminderEmail,
+    reminder: draft.extras.reminder,
   };
 }
 
@@ -299,18 +300,20 @@ export function draftFromStored(entry: StoredPatient, helper: StoredHelper | nul
           phone: helper.phone,
         }
       : draft.helper,
-    vaccines: entry.vaccines,
+    vaccines: { ...draft.vaccines, ...entry.vaccines },
     extras: {
       ...draft.extras,
       address: entry.address,
       phone: entry.phone,
-      remindByEmail: entry.remindByEmail,
-      remindByText: entry.remindByText,
-      reminderPhone: entry.reminderPhone,
-      reminderEmail: entry.reminderEmail,
+      reminder: entry.reminder,
     },
     confirmed: entry.confirmed.filter((section) => RESTORABLE_SECTIONS.includes(section)),
     currentSection: entry.currentSection === 'done' ? 'start' : entry.currentSection,
+    // It was saved, so the person said Yes; some answers were not kept and are asked again.
+    saveOnDevice: true,
+    restored: true,
+    // The helper of this same sign-up: nothing to confirm. Reuse in a new sign-up asks first.
+    helperReuse: null,
   };
 }
 
@@ -321,6 +324,28 @@ function emptyData(): DeviceMemoryData {
 }
 
 /** window.localStorage, or null where reading the property itself throws or it is missing. */
+const TAB_KEY = 'onecare.signup.tab';
+
+/**
+ * The id of the draft open in this browser tab, kept in sessionStorage (only the id, never a
+ * field of the draft), so a refresh continues the same sign-up.
+ */
+export function readTabDraftId(): string | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(TAB_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeTabDraftId(id: string): void {
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(TAB_KEY, id);
+  } catch {
+    // The app must work without storage.
+  }
+}
+
 export function browserStorage(): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window.localStorage;
@@ -378,9 +403,9 @@ export function createDeviceMemory({
 
     saveDraft(draft) {
       if (!enabled) return;
-      // A draft counts as started once the person has said who it is for.
-      const hasPatient =
-        draft.forWhom !== null || hasText(draft.patient.firstName, draft.patient.lastName);
+      // Only with the person's Yes, and never an empty record.
+      if (draft.saveOnDevice !== true) return;
+      const hasPatient = hasText(draft.patient.firstName, draft.patient.lastName);
       const hasHelper = hasText(draft.helper.firstName, draft.helper.lastName);
       if (!hasPatient && !hasHelper) return;
 
@@ -401,6 +426,17 @@ export function createDeviceMemory({
       } catch {
         // Nothing to remove if storage is unavailable.
       }
+    },
+
+    forgetDraft(id) {
+      const data = read();
+      if (!data.patients.some((entry) => entry.id === id)) return;
+      write({ ...data, patients: data.patients.filter((entry) => entry.id !== id) });
+    },
+
+    hasSaved() {
+      const data = read();
+      return data.helper !== null || data.patients.length > 0;
     },
   };
 }

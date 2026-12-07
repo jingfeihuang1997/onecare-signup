@@ -2,7 +2,7 @@
 
 Everything in the build that is mocked, drafted or assumed, and who needs to confirm it. Add a row whenever something uncertain goes in; remove it when it is confirmed.
 
-Last updated: Nov 16, 2026 (after the second review: SPEC 10.1, items 13 to 19). A short version for OneCare is in `TO-BE-VERIFIED.xlsx`.
+Last updated: Dec 6, 2026 (after the Dec 4 review: SPEC 10.1, items 36 to 45). A short version for OneCare is in `TO-BE-VERIFIED.xlsx`.
 
 ## 1. "Why we ask" wording
 
@@ -44,6 +44,55 @@ Notes on this table:
 - "Why it matters" for the 16 vaccines uses the spreadsheet's patient-facing drafts unchanged (`vaccine.*.why`). The spreadsheet says Hailey writes the final copy, and that the flu and COVID-19 product guidance needs clinical sign-off.
 
 ## 2. Rules and logic
+
+Added Dec 6, 2026, after the product owner's second pass over option A (SPEC 10.1, items 46 to 55). Where a row further down says something else, these rows win.
+
+| Item | What the build does | Who confirms |
+|---|---|---|
+| Card reader | **Mock.** Only the built-in sample card ("Demo: try a sample card", shown while `demoNotice` is on) is read. Any other photo is kept and a note says the details could not be read; nothing is filled in. The values from the sample card fill the same fields as typing, tinted like browser autofill, and can be changed. A real reader must also tell a card from any other picture. | Whoever builds the real card reader |
+| Photo only, nothing read | A photo that was not read still completes the card part (with the last 4 of the SSN); the note says the pharmacy reads the details from the photos. | Pharmacy billing: is a photo alone enough? |
+| Home address with insurance | Asked in the Insurance section, which is not finished without it. Without insurance it stays optional in Save time at the clinic. | Pharmacy billing |
+| "I'm not sure" (vaccines) | Clears any vaccines picked and greys out the list; the pharmacist goes over it at the visit. | OneCare, clinical |
+| Signer chosen by someone signing up themselves | "I am [name]'s legal guardian or representative" turns the sign-up into a helper sign-up with that relationship, and asks for the helper's details inside the sign section. Choosing "I am [name]" again undoes it. | OneCare legal |
+| Helper for an adult who is not the legal representative | Warned at once, with a link to change the relationship; Sign up stays off until the patient signs or the relationship changes. Nobody checks that a person is really a legal guardian or representative: the form relies on the box-1 statement. | OneCare legal: is the statement enough, or is a document needed? |
+| Under 18 | The parent or legal guardian from Your details signs; there is no choice. | OneCare legal |
+| "Did you mean" for the signature | A typed name that differs from the name on file by at most 2 letters (or a quarter of its letters, if more), or that is the first 3 or more letters of it, gets the suggestion. The threshold is mine. | Product owner |
+| Drawn signature | Back as a choice next to typing (it had been taken out after the Dec 4 review, which said typing the name counts as the signature). The drawing is kept with the signature record. | OneCare legal |
+| Information sheets in box 1 | "I have received the information sheet for each vaccine listed above" only when vaccines are picked and their sheets listed; otherwise "I will get the information sheet for each vaccine at the clinic". | OneCare legal |
+| Tab and saved draft | The browser tab remembers which saved sign-up it works on (session storage, the draft id only), so a refresh reopens that one and not another saved on the device. | OneCare privacy |
+| Spanish and Chinese | The new strings are drafts by Claude. The new consent strings (identity, VIS lines, drawn e-sign line) are marked for review. | Professional translator |
+| Examples under the label | No example text sits inside a box. Preferred name and Date of birth now have hint lines under the label, like the Medicare number. | Product owner |
+| Health answers after the vaccines change | The folded "Save time at the clinic" line says how many new questions are open (for example after switching to "I'm not sure"), not "Health questions answered". | Product owner |
+| "After the Shots" for a child | Shown on Done for every patient under 18, including "I'm not sure", where no information sheets are listed. | OneCare, clinical |
+| What to bring without insurance | With No insurance, Done and the calendar file list only photo ID and a loose top. "Not sure" still lists the cards, since the pharmacist checks coverage at the clinic. | Pharmacy |
+
+Added Dec 6, 2026, after the Dec 4 review (SPEC 10.1, items 36 to 45). Where a row further down says something else, these rows win.
+
+| Item | What the build does | Who confirms |
+|---|---|---|
+| Medicare at every adult age | **Not changed.** The review asks for Medicare at any adult age; the build still offers it from 65 only, as the product owner decided on Nov 16. | Product owner |
+| Five-button insurance question | **Not built.** The review proposes Medicare / Medicaid / private / none / not sure as five buttons. The build keeps Yes / No / I'm not sure and the photo or manual paths. | Pharmacy billing and product owner |
+| Last 4 of the SSN on the photo path | Asked on both the photo and the manual path. | Pharmacy billing: is it needed with a photo? |
+| RxBIN, RxPCN, RxGrp | RxBIN required for Other insurance (6 digits) unless "My card does not show these" is ticked; RxPCN and RxGrp or group number optional. | Pharmacy billing |
+| Part D drug plan | Asked only when Medicare is typed in and shingles, RSV, RSV during pregnancy or Tdap is picked: Yes (plan name, member ID, RxBIN, RxPCN), No, or I'm not sure. | Pharmacy billing |
+| Medicare number check | Checked against the CMS MBI format (11 characters, positions fixed, no S, L, O, I, B or Z). | Pharmacy billing |
+| Card photo check | A photo under 4 KB, or a file that is not JPEG, PNG, HEIC, HEIF or WebP, is refused as "hard to read". This is a stand-in for a real quality check. | Whoever builds the real card reader |
+| Sample card pictures | Drawn by Claude, with made-up numbers marked SAMPLE. Not a real insurer's card. | Product owner |
+| Vaccines for Children (VFC) | A patient under 19 with "No" insurance sees a VFC note and must confirm before going on. The wording is a draft. | OneCare, clinical |
+| "Recommended for you" table | `src/data/recommendations.ts`, from CDC's adult schedule as quoted in the review: flu every adult each season; COVID-19 from 65; RSV from 75 (hidden under 50); shingles and pneumococcal from 50; Tdap every 10 years; hepatitis B 18 to 59; HPV 18 to 26 (hidden from 46). Under 18 only the registry's "due" counts. | OneCare, clinical, before each season |
+| RSV during pregnancy | Shown under "Other vaccines" to patients 18 or older who could be pregnant (not Male, 55 or younger). | OneCare, clinical |
+| RSV products | The pharmacist picks among Arexvy, Abrysvo and mResvia; the patient does not choose. | OneCare, clinical |
+| New products | mFLUSIVA (flu, 50 and older), mNEXSPIKE and Nuvaxovid (COVID-19) added; Adacel shown to 64 and Menveo to 55 only. Product lines are still drafts. | OneCare, clinical |
+| Health questions | Immunize.org screening checklists P4065 (adults, 14) and P4060 (children, 16), filtered to the vaccines picked. The pregnancy question shows for ages 11 to 55 and not for Male. The child question about the nasal flu spray is left out because the clinic does not offer it. | OneCare, clinical |
+| Vaccine Information Statements | Links to CDC (English) and Immunize.org (Spanish, Chinese) with the edition dates in `src/data/vaccineInfo.ts`. DTaP, Hib and rotavirus link to CDC's list page only. | OneCare, clinical, before launch |
+| Who may sign | Adult patient: themselves. Under 18: parent or legal guardian. A helper may sign for an adult only as legal guardian or representative. The typed name must match the signer's name. | OneCare legal |
+| Consent wording | Box 1 (vaccines, VIS, billing only with insurance) and box 2 (One Care Terms of Use, Trust Center) are drafts by Claude. Consent version `draft-2026-12`, terms version `terms-2026-08-08`. | OneCare legal |
+| Text-message consent | One line under the reminder choice when text is chosen, naming the pharmacy, the facility and the phone. | OneCare legal |
+| Address required with insurance | Home address is required when the patient has insurance, optional otherwise. | Pharmacy billing |
+| Saving on the device | Opt-in in the Patient section. Nothing is written until Yes; No removes what was saved. Ethnicity joins the "Never store" list. | OneCare privacy |
+| Clinic date | The mock clinic is always 14 days after today; sign-up closes the day after the clinic. | OneCare |
+| `[facility name]` | Placeholder for the place of the clinic, shown in the text-message consent. | OneCare |
+| Spanish and Chinese | Every string added in this round is a draft by Claude. The health questions, consent boxes, e-sign line and text-message consent are marked for review (`npm run i18n:review`). | Professional translator |
 
 Changed on Nov 16, 2026. Where a row further down says something else, these rows win.
 

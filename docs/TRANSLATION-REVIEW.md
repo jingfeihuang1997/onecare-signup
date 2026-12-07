@@ -9,7 +9,7 @@ can be shown. Each is marked `needsReview: true` in its dictionary (the `review(
 wrapper). When a translator has approved an entry, replace the wrapper with the plain
 string and run the command again; a unit test lists which entries must stay marked.
 
-19 entries: 14 health questions and 5 consent and signature texts.
+52 entries: 44 health questions and 8 consent and signature texts.
 
 Everything else in `es.ts` and `zh-Hans.ts` was also translated by Claude and should be
 read by a native speaker before launch, but it is ordinary interface text.
@@ -27,118 +27,316 @@ read by a native speaker before launch, but it is ordinary interface text.
 
 ## Health questions
 
-### `health.q1`
+### `health.adult.q1`
 
 - **English:** Are you sick today?
-- **Español:** ¿Está enfermo hoy?
-- **中文:** 您今天生病了吗？
+- **Español:** ¿Se siente mal hoy?
+- **中文:** 您今天身体不舒服吗？
 
-### `health.q2`
+### `health.adult.q2`
 
-- **English:** Do you have allergies to medications, food, eggs, yeast, a vaccine component, or latex?
-- **Español:** ¿Tiene alergias a medicamentos, alimentos, huevos, levadura, algún componente de una vacuna o látex?
-- **中文:** 您是否对药物、食物、鸡蛋、酵母、疫苗成分或乳胶过敏？
+- **English:** Are you allergic to any medicine, food, latex, or part of a vaccine?
+- **Español:** ¿Es alérgico a algún medicamento, alimento, látex o componente de una vacuna?
+- **中文:** 您对任何药物、食物、乳胶或疫苗成分过敏吗？
 
-### `health.q3`
+### `health.adult.q3`
 
-- **English:** Have you ever had a serious reaction after receiving a vaccination?
-- **Español:** ¿Alguna vez ha tenido una reacción grave después de recibir una vacuna?
-- **中文:** 您是否曾在接种疫苗后出现严重反应？
+- **English:** Have you ever had a serious reaction after a vaccine?
+- **Español:** ¿Alguna vez tuvo una reacción grave después de una vacuna?
+- **中文:** 您接种疫苗后有过严重反应吗？
 
-### `health.q4`
+### `health.adult.q4`
 
-- **English:** Has any physician or other healthcare professional ever cautioned or warned you about receiving certain vaccines or receiving vaccines outside of a medical setting?
-- **Español:** ¿Algún médico u otro profesional de la salud le ha advertido alguna vez sobre recibir ciertas vacunas o recibir vacunas fuera de un entorno médico?
-- **中文:** 是否有医生或其他医护人员曾提醒或警告您，不要接种某些疫苗，或不要在医疗机构以外接种疫苗？
+- **English:** Do you have a long-term heart, lung, kidney or metabolic disease (such as diabetes), asthma, a blood disorder, no spleen, a cochlear implant, or a spinal fluid leak? Do you take aspirin every day?
+- **Español:** ¿Tiene una enfermedad crónica del corazón, los pulmones, los riñones o del metabolismo (como diabetes), asma, un trastorno de la sangre, no tiene bazo, tiene un implante coclear o una fuga de líquido cefalorraquídeo? ¿Toma aspirina todos los días?
+- **中文:** 您是否患有长期的心脏、肺、肾脏或代谢疾病（如糖尿病）、哮喘、血液疾病，没有脾脏，装有人工耳蜗，或有脑脊液漏？您每天服用阿司匹林吗？
 
-### `health.q5`
+### `health.adult.q5`
 
-- **English:** Do you have a long-term health problem such as heart disease, lung disease, liver disease, asthma, kidney disease, metabolic disease (e.g., diabetes) anemia or other blood disorder?
-- **Español:** ¿Tiene un problema de salud crónico, como una enfermedad del corazón, de los pulmones, del hígado, asma, enfermedad de los riñones, enfermedad metabólica (p. ej., diabetes), anemia u otro trastorno de la sangre?
-- **中文:** 您是否有长期健康问题，例如心脏病、肺病、肝病、哮喘、肾病、代谢性疾病（如糖尿病）、贫血或其他血液疾病？
+- **English:** Do you have cancer, leukemia, HIV/AIDS, or another immune system problem?
+- **Español:** ¿Tiene cáncer, leucemia, VIH/sida u otro problema del sistema inmunitario?
+- **中文:** 您是否患有癌症、白血病、艾滋病毒感染/艾滋病或其他免疫系统问题？
 
-### `health.q6`
+### `health.adult.q6`
 
-- **English:** Do you have cancer, leukemia, HIV/AIDS, or any other immune system problem? Have you been diagnosed with rheumatoid arthritis, ankylosing spondylitis, Crohn's disease, herpes, or cold sores?
-- **Español:** ¿Tiene cáncer, leucemia, VIH/SIDA o algún otro problema del sistema inmunitario? ¿Le han diagnosticado artritis reumatoide, espondilitis anquilosante, enfermedad de Crohn, herpes o herpes labial?
-- **中文:** 您是否患有癌症、白血病、艾滋病毒感染/艾滋病或其他免疫系统疾病？您是否被诊断患有类风湿性关节炎、强直性脊柱炎、克罗恩病、疱疹或唇疱疹？
+- **English:** Do you have a parent, brother or sister with an immune system problem?
+- **Español:** ¿Alguno de sus padres o hermanos tiene un problema del sistema inmunitario?
+- **中文:** 您的父母或兄弟姐妹有免疫系统问题吗？
 
-### `health.q7`
+### `health.adult.q7`
 
-- **English:** In the past 3 months, have you taken medications that weaken your immune system such as cortisone, prednisone, other steroids, or anticancer drugs, or have you had radiation treatments?
-- **Español:** En los últimos 3 meses, ¿ha tomado medicamentos que debilitan el sistema inmunitario, como cortisona, prednisona, otros esteroides o medicamentos contra el cáncer, o ha recibido radioterapia?
-- **中文:** 在过去 3 个月内，您是否服用过会削弱免疫系统的药物，例如可的松、泼尼松、其他类固醇或抗癌药物，或接受过放射治疗？
+- **English:** In the past 6 months, have you taken medicine that weakens the immune system (such as steroids, cancer medicine, or some arthritis, Crohn's or psoriasis medicines), or had radiation treatment?
+- **Español:** En los últimos 6 meses, ¿ha tomado medicamentos que debilitan el sistema inmunitario (como esteroides, medicamentos contra el cáncer o algunos para la artritis, la enfermedad de Crohn o la psoriasis), o recibió radioterapia?
+- **中文:** 过去 6 个月内，您是否服用过会削弱免疫系统的药物（如类固醇、抗癌药，或某些治疗关节炎、克罗恩病或银屑病的药物），或接受过放射治疗？
 
-### `health.q8`
+### `health.adult.q8`
 
-- **English:** Have you had a seizure or a brain or other nervous system problem or Guillain Barre?
-- **Español:** ¿Ha tenido una convulsión o un problema del cerebro o de otra parte del sistema nervioso, o síndrome de Guillain-Barré?
-- **中文:** 您是否有过癫痫发作、脑部或其他神经系统问题，或吉兰-巴雷综合征？
+- **English:** Have you had a seizure, or a brain or other nervous system problem?
+- **Español:** ¿Ha tenido una convulsión, o un problema del cerebro o de otra parte del sistema nervioso?
+- **中文:** 您有过癫痫发作，或大脑及其他神经系统问题吗？
 
-### `health.q9`
+### `health.adult.q9`
 
-- **English:** During the past year, have you received a transfusion of blood or blood products, or been given immune (gamma) globulin or antiviral drug (including acyclovir famciclovir, valacyclovir)?
-- **Español:** Durante el último año, ¿ha recibido una transfusión de sangre o de productos sanguíneos, o le han administrado inmunoglobulina (gammaglobulina) o un medicamento antiviral (incluidos aciclovir, famciclovir, valaciclovir)?
-- **中文:** 在过去一年内，您是否接受过输血或血液制品，或使用过免疫（丙种）球蛋白或抗病毒药物（包括阿昔洛韦、泛昔洛韦、伐昔洛韦）？
+- **English:** Have you ever had heart inflammation (myocarditis or pericarditis), or MIS-A or MIS-C after COVID-19?
+- **Español:** ¿Alguna vez tuvo inflamación del corazón (miocarditis o pericarditis), o MIS-A o MIS-C después del COVID-19?
+- **中文:** 您是否得过心脏炎症（心肌炎或心包炎），或在感染新冠后出现过 MIS-A 或 MIS-C？
 
-### `health.q10`
+### `health.adult.q10`
 
-- **English:** For women: Are you pregnant or is there a chance you could become pregnant during the next month?
-- **Español:** Para mujeres: ¿Está embarazada o existe la posibilidad de que quede embarazada durante el próximo mes?
-- **中文:** 女性请回答：您是否已怀孕，或在未来一个月内有可能怀孕？
+- **English:** In the past year, have you had immune globulin, blood or blood products, or an antiviral medicine?
+- **Español:** En el último año, ¿recibió inmunoglobulina, sangre o productos de la sangre, o un medicamento antiviral?
+- **中文:** 过去一年内，您是否接受过免疫球蛋白、输血或血液制品，或使用过抗病毒药物？
 
-### `health.q11`
+### `health.adult.q11`
 
-- **English:** Have you received any vaccinations or TB skin test in the past 4 weeks?
-- **Español:** ¿Ha recibido alguna vacuna o una prueba cutánea de tuberculosis en las últimas 4 semanas?
-- **中文:** 在过去 4 周内，您是否接种过任何疫苗或做过结核菌素皮肤试验？
+- **English:** Are you pregnant?
+- **Español:** ¿Está embarazada?
+- **中文:** 您怀孕了吗？
 
-### `health.q12`
+### `health.adult.q12`
 
-- **English:** Do you have a history of fainting, particularly with vaccines?
-- **Español:** ¿Tiene antecedentes de desmayos, en particular con las vacunas?
-- **中文:** 您是否有晕厥史，尤其是在接种疫苗时？
+- **English:** Have you had any vaccine in the past 4 weeks?
+- **Español:** ¿Recibió alguna vacuna en las últimas 4 semanas?
+- **中文:** 过去 4 周内您接种过任何疫苗吗？
 
-### `health.q13`
+### `health.adult.q13`
 
-- **English:** For Tdap and adult Td: Do you have a cut, injury, puncture or open wound that prompted you to get a tetanus shot?
-- **Español:** Para Tdap y Td de adultos: ¿Tiene un corte, una lesión, una punción o una herida abierta que le haya llevado a ponerse una vacuna contra el tétanos?
-- **中文:** 针对 Tdap 和成人 Td：您是否因为割伤、外伤、刺伤或开放性伤口而需要接种破伤风疫苗？
+- **English:** Have you ever felt dizzy or faint before, during or after a shot?
+- **Español:** ¿Alguna vez se sintió mareado o se desmayó antes, durante o después de una inyección?
+- **中文:** 您在打针前、打针时或打针后有过头晕或晕倒吗？
 
-### `health.q14`
+### `health.adult.q14`
 
-- **English:** Have you ever been diagnosed with a heart condition (myocarditis or pericarditis) or have you had Multisystem Inflammatory Syndrome (MIS-A or MIS-C) after an infection with the virus that causes COVID-19?
-- **Español:** ¿Alguna vez le han diagnosticado una afección cardíaca (miocarditis o pericarditis) o ha tenido síndrome inflamatorio multisistémico (MIS-A o MIS-C) después de una infección por el virus que causa la COVID-19?
-- **中文:** 您是否曾被诊断患有心脏疾病（心肌炎或心包炎），或在感染引起 COVID-19 的病毒后出现过多系统炎症综合征（MIS-A 或 MIS-C）？
+- **English:** Are you nervous about getting a shot today?
+- **Español:** ¿Siente nervios por recibir una inyección hoy?
+- **中文:** 您今天对打针感到紧张吗？
+
+### `health.adult.q1.other`
+
+- **English:** Is {name} sick today?
+- **Español:** ¿{name} se siente mal hoy?
+- **中文:** {name}今天身体不舒服吗？
+
+### `health.adult.q2.other`
+
+- **English:** Is {name} allergic to any medicine, food, latex, or part of a vaccine?
+- **Español:** ¿{name} es alérgico a algún medicamento, alimento, látex o componente de una vacuna?
+- **中文:** {name}对任何药物、食物、乳胶或疫苗成分过敏吗？
+
+### `health.adult.q3.other`
+
+- **English:** Has {name} ever had a serious reaction after a vaccine?
+- **Español:** ¿{name} alguna vez tuvo una reacción grave después de una vacuna?
+- **中文:** {name}接种疫苗后有过严重反应吗？
+
+### `health.adult.q4.other`
+
+- **English:** Does {name} have a long-term heart, lung, kidney or metabolic disease (such as diabetes), asthma, a blood disorder, no spleen, a cochlear implant, or a spinal fluid leak? Does {name} take aspirin every day?
+- **Español:** ¿{name} tiene una enfermedad crónica del corazón, los pulmones, los riñones o del metabolismo (como diabetes), asma, un trastorno de la sangre, no tiene bazo, tiene un implante coclear o una fuga de líquido cefalorraquídeo? ¿{name} toma aspirina todos los días?
+- **中文:** {name}是否患有长期的心脏、肺、肾脏或代谢疾病（如糖尿病）、哮喘、血液疾病，没有脾脏，装有人工耳蜗，或有脑脊液漏？{name}每天服用阿司匹林吗？
+
+### `health.adult.q5.other`
+
+- **English:** Does {name} have cancer, leukemia, HIV/AIDS, or another immune system problem?
+- **Español:** ¿{name} tiene cáncer, leucemia, VIH/sida u otro problema del sistema inmunitario?
+- **中文:** {name}是否患有癌症、白血病、艾滋病毒感染/艾滋病或其他免疫系统问题？
+
+### `health.adult.q6.other`
+
+- **English:** Does {name}'s parent, brother or sister have an immune system problem?
+- **Español:** ¿Alguno de los padres o hermanos de {name} tiene un problema del sistema inmunitario?
+- **中文:** {name}的父母或兄弟姐妹有免疫系统问题吗？
+
+### `health.adult.q7.other`
+
+- **English:** In the past 6 months, has {name} taken medicine that weakens the immune system (such as steroids, cancer medicine, or some arthritis, Crohn's or psoriasis medicines), or had radiation treatment?
+- **Español:** En los últimos 6 meses, ¿{name} tomó medicamentos que debilitan el sistema inmunitario (como esteroides, medicamentos contra el cáncer o algunos para la artritis, la enfermedad de Crohn o la psoriasis), o recibió radioterapia?
+- **中文:** 过去 6 个月内，{name}是否服用过会削弱免疫系统的药物（如类固醇、抗癌药，或某些治疗关节炎、克罗恩病或银屑病的药物），或接受过放射治疗？
+
+### `health.adult.q8.other`
+
+- **English:** Has {name} had a seizure, or a brain or other nervous system problem?
+- **Español:** ¿{name} ha tenido una convulsión, o un problema del cerebro o de otra parte del sistema nervioso?
+- **中文:** {name}有过癫痫发作，或大脑及其他神经系统问题吗？
+
+### `health.adult.q9.other`
+
+- **English:** Has {name} ever had heart inflammation (myocarditis or pericarditis), or MIS-A or MIS-C after COVID-19?
+- **Español:** ¿{name} alguna vez tuvo inflamación del corazón (miocarditis o pericarditis), o MIS-A o MIS-C después del COVID-19?
+- **中文:** {name}是否得过心脏炎症（心肌炎或心包炎），或在感染新冠后出现过 MIS-A 或 MIS-C？
+
+### `health.adult.q10.other`
+
+- **English:** In the past year, has {name} had immune globulin, blood or blood products, or an antiviral medicine?
+- **Español:** En el último año, ¿{name} recibió inmunoglobulina, sangre o productos de la sangre, o un medicamento antiviral?
+- **中文:** 过去一年内，{name}是否接受过免疫球蛋白、输血或血液制品，或使用过抗病毒药物？
+
+### `health.adult.q11.other`
+
+- **English:** Is {name} pregnant?
+- **Español:** ¿{name} está embarazada?
+- **中文:** {name}怀孕了吗？
+
+### `health.adult.q12.other`
+
+- **English:** Has {name} had any vaccine in the past 4 weeks?
+- **Español:** ¿{name} recibió alguna vacuna en las últimas 4 semanas?
+- **中文:** 过去 4 周内{name}接种过任何疫苗吗？
+
+### `health.adult.q13.other`
+
+- **English:** Has {name} ever felt dizzy or faint before, during or after a shot?
+- **Español:** ¿{name} alguna vez se sintió mareado o se desmayó antes, durante o después de una inyección?
+- **中文:** {name}在打针前、打针时或打针后有过头晕或晕倒吗？
+
+### `health.adult.q14.other`
+
+- **English:** Is {name} nervous about getting a shot today?
+- **Español:** ¿{name} siente nervios por recibir una inyección hoy?
+- **中文:** {name}今天对打针感到紧张吗？
+
+### `health.child.q1`
+
+- **English:** Is {name} sick today?
+- **Español:** ¿{name} se siente mal hoy?
+- **中文:** {name}今天身体不舒服吗？
+
+### `health.child.q2`
+
+- **English:** Is {name} allergic to any medicine, food, latex, or part of a vaccine?
+- **Español:** ¿{name} es alérgico a algún medicamento, alimento, látex o componente de una vacuna?
+- **中文:** {name}对任何药物、食物、乳胶或疫苗成分过敏吗？
+
+### `health.child.q3`
+
+- **English:** Has {name} ever had a serious reaction after a vaccine?
+- **Español:** ¿{name} alguna vez tuvo una reacción grave después de una vacuna?
+- **中文:** {name}接种疫苗后有过严重反应吗？
+
+### `health.child.q4`
+
+- **English:** Does {name} have a long-term heart, lung (including asthma), kidney, liver, nervous system, metabolic or blood condition, no spleen, a cochlear implant, or a spinal fluid leak? Does {name} take aspirin or a salicylate regularly?
+- **Español:** ¿{name} tiene una condición crónica del corazón, los pulmones (incluida el asma), los riñones, el hígado, el sistema nervioso, del metabolismo o de la sangre, no tiene bazo, tiene un implante coclear o una fuga de líquido cefalorraquídeo? ¿{name} toma aspirina o un salicilato con regularidad?
+- **中文:** {name}是否患有长期的心脏、肺（包括哮喘）、肾脏、肝脏、神经系统、代谢或血液疾病，没有脾脏，装有人工耳蜗，或有脑脊液漏？{name}是否经常服用阿司匹林或水杨酸类药物？
+
+### `health.child.q5`
+
+- **English:** In the past 12 months, has a doctor or nurse said {name} had wheezing or asthma?
+- **Español:** En los últimos 12 meses, ¿un médico o enfermero dijo que {name} tenía sibilancias o asma?
+- **中文:** 过去 12 个月内，医生或护士是否说过{name}有喘息或哮喘？
+
+### `health.child.q6`
+
+- **English:** Has {name} ever been told they had intussusception (a type of bowel blockage)?
+- **Español:** ¿Alguna vez le dijeron a {name} que tuvo invaginación intestinal (un tipo de obstrucción del intestino)?
+- **中文:** {name}是否曾被诊断为肠套叠（一种肠梗阻）？
+
+### `health.child.q7`
+
+- **English:** Has {name}, a brother or sister, or a parent ever had a seizure? Has {name} had a brain or other nervous system problem?
+- **Español:** ¿{name}, un hermano o hermana, o uno de sus padres ha tenido alguna vez una convulsión? ¿{name} ha tenido un problema del cerebro o de otra parte del sistema nervioso?
+- **中文:** {name}、其兄弟姐妹或父母有过癫痫发作吗？{name}有过大脑或其他神经系统问题吗？
+
+### `health.child.q8`
+
+- **English:** Has {name} ever had heart inflammation (myocarditis or pericarditis), or MIS-C after COVID-19?
+- **Español:** ¿{name} alguna vez tuvo inflamación del corazón (miocarditis o pericarditis), o MIS-C después del COVID-19?
+- **中文:** {name}是否得过心脏炎症（心肌炎或心包炎），或在感染新冠后出现过 MIS-C？
+
+### `health.child.q9`
+
+- **English:** Does {name} have an immune system problem, such as cancer, leukemia or HIV/AIDS?
+- **Español:** ¿{name} tiene un problema del sistema inmunitario, como cáncer, leucemia o VIH/sida?
+- **中文:** {name}有免疫系统问题吗，例如癌症、白血病或艾滋病毒感染/艾滋病？
+
+### `health.child.q10`
+
+- **English:** In the past 6 months, has {name} taken medicine that weakens the immune system (such as steroids, cancer medicine, or some arthritis, Crohn's or psoriasis medicines), or had radiation treatment?
+- **Español:** En los últimos 6 meses, ¿{name} tomó medicamentos que debilitan el sistema inmunitario (como esteroides, medicamentos contra el cáncer o algunos para la artritis, la enfermedad de Crohn o la psoriasis), o recibió radioterapia?
+- **中文:** 过去 6 个月内，{name}是否服用过会削弱免疫系统的药物（如类固醇、抗癌药，或某些治疗关节炎、克罗恩病或银屑病的药物），或接受过放射治疗？
+
+### `health.child.q11`
+
+- **English:** Does {name}'s parent, brother or sister have an immune system problem?
+- **Español:** ¿Alguno de los padres o hermanos de {name} tiene un problema del sistema inmunitario?
+- **中文:** {name}的父母或兄弟姐妹有免疫系统问题吗？
+
+### `health.child.q12`
+
+- **English:** In the past year, has {name} had immune globulin, blood or blood products, or an antiviral medicine?
+- **Español:** En el último año, ¿{name} recibió inmunoglobulina, sangre o productos de la sangre, o un medicamento antiviral?
+- **中文:** 过去一年内，{name}是否接受过免疫球蛋白、输血或血液制品，或使用过抗病毒药物？
+
+### `health.child.q13`
+
+- **English:** Is {name} pregnant?
+- **Español:** ¿{name} está embarazada?
+- **中文:** {name}怀孕了吗？
+
+### `health.child.q14`
+
+- **English:** Has {name} had any vaccine in the past 4 weeks?
+- **Español:** ¿{name} recibió alguna vacuna en las últimas 4 semanas?
+- **中文:** 过去 4 周内{name}接种过任何疫苗吗？
+
+### `health.child.q15`
+
+- **English:** Has {name} ever felt dizzy or faint before, during or after a shot?
+- **Español:** ¿{name} alguna vez se sintió mareado o se desmayó antes, durante o después de una inyección?
+- **中文:** {name}在打针前、打针时或打针后有过头晕或晕倒吗？
+
+### `health.child.q16`
+
+- **English:** Is {name} nervous about getting a shot today?
+- **Español:** ¿{name} siente nervios por recibir una inyección hoy?
+- **中文:** {name}今天对打针感到紧张吗？
 
 ## Consents and signature
 
-### `sign.agreeTyped`
+### `extras.reminder.textConsent`
 
-- **English:** I agree that this typed name is my electronic signature.
-- **Español:** Acepto que este nombre escrito es mi firma electrónica.
-- **中文:** 我同意以这个输入的姓名作为我的电子签名。
+- **English:** By choosing text, you agree to receive text messages from {pharmacy} about the vaccine visit at {facility}, sent to {phone}. Message and data rates may apply. Reply STOP to stop or HELP for help. Agreeing is not required to get vaccinated.
+- **Español:** Al elegir texto, acepta recibir mensajes de texto de {pharmacy} sobre la visita de vacunación en {facility}, enviados al {phone}. Pueden aplicarse tarifas de mensajes y datos. Responda STOP para dejar de recibirlos o HELP para obtener ayuda. Aceptar no es necesario para vacunarse.
+- **中文:** 选择短信即表示您同意接收 {pharmacy} 发往 {phone} 的、关于在 {facility} 接种的短信。可能产生短信和流量费用。回复 STOP 停止，回复 HELP 获取帮助。是否同意不影响接种。
 
-### `sign.pharmacyConsentText`
+### `sign.box1.self`
 
-- **English:** I am signing for {patient}. I consent to {name} being vaccinated by {pharmacy}. I have reviewed the vaccine information, understand the risks and benefits, and authorize billing to {name}'s insurer. Consent can be withdrawn at any time.
-- **Español:** Firmo en nombre de {patient}. Doy mi consentimiento para que {pharmacy} vacune a {name}. He revisado la información sobre las vacunas, entiendo los riesgos y los beneficios, y autorizo la facturación a la aseguradora de {name}. El consentimiento puede retirarse en cualquier momento.
-- **中文:** 我代{patient}签名。我同意由 {pharmacy} 为{name}接种疫苗。我已阅读疫苗信息，了解其风险和益处，并授权向{name}的保险公司申报费用。同意可随时撤回。
+- **English:** I confirm that I am {patient}, the person named in this form, and that the information I have given is true and complete to the best of my knowledge. I agree to get the vaccines that the pharmacist and I choose, given by {pharmacy} at {facility}. I will get the information sheet for each vaccine and can ask questions first.
+- **Español:** Confirmo que soy {patient}, la persona nombrada en este formulario, y que la información que di es verdadera y completa según mi leal saber. Acepto recibir las vacunas que el farmacéutico y yo elijamos, aplicadas por {pharmacy} en {facility}. Recibiré la hoja informativa de cada vacuna y puedo hacer preguntas antes.
+- **中文:** 我确认我是本表中所列的{patient}，并确认我提供的信息据我所知真实完整。我同意接种我和药剂师共同选定的疫苗，由 {pharmacy} 在 {facility} 接种。我会拿到每种疫苗的信息说明，并可以先提问。
 
-### `sign.pharmacyConsentText.self`
+### `sign.box1.other`
 
-- **English:** I consent to being vaccinated by {pharmacy}. I have reviewed the vaccine information, understand the risks and benefits, and authorize billing to my insurer. Consent can be withdrawn at any time.
-- **Español:** Doy mi consentimiento para que {pharmacy} me vacune. He revisado la información sobre las vacunas, entiendo los riesgos y los beneficios, y autorizo la facturación a mi aseguradora. El consentimiento puede retirarse en cualquier momento.
-- **中文:** 我同意由 {pharmacy} 为我接种疫苗。我已阅读疫苗信息，了解其风险和益处，并授权向我的保险公司申报费用。同意可随时撤回。
+- **English:** I confirm that I am {helper}, that I am {patient}'s {role}, and that I have the legal authority to consent for {patient}. The information I have given is true and complete to the best of my knowledge. I agree to {patient} getting the vaccines that the pharmacist and I choose, given by {pharmacy} at {facility}. I have received the information sheet for each vaccine listed above, with its edition date, and can ask questions first.
+- **Español:** Confirmo que soy {helper}, que soy {role} de {patient} y que tengo la autoridad legal para dar el consentimiento por {patient}. La información que di es verdadera y completa según mi leal saber. Acepto que {patient} reciba las vacunas que el farmacéutico y yo elijamos, aplicadas por {pharmacy} en {facility}. Recibí la hoja informativa de cada vacuna indicada arriba, con su fecha de edición, y puedo hacer preguntas antes.
+- **中文:** 我确认我是{helper}，是{patient}的{role}，并有法定权限代{patient}表示同意。我提供的信息据我所知真实完整。我同意{patient}接种我和药剂师共同选定的疫苗，由 {pharmacy} 在 {facility} 接种。我已收到上面列出的每种疫苗的信息说明（含版本日期），并可以先提问。
 
-### `sign.onecareConsentText`
+### `sign.billing.self`
 
-- **English:** I have read and agree to the OneCare terms of service and privacy notice.
-- **Español:** He leído y acepto los términos de servicio y el aviso de privacidad de OneCare.
-- **中文:** 我已阅读并同意 OneCare 的服务条款和隐私声明。
+- **English:** I allow {pharmacy} to bill my insurance or Medicare, and the pharmacist will tell me about any cost first.
+- **Español:** Autorizo a {pharmacy} a facturar a mi seguro o a Medicare, y el farmacéutico me informará antes de cualquier costo.
+- **中文:** 我同意 {pharmacy} 向我的保险或 Medicare 申报费用；如有费用，药剂师会先告诉我。
 
-### `sign.pressAgain`
+### `sign.billing.other`
 
-- **English:** Some boxes above are not ticked. Press "{button}" again to agree to all of them and finish.
-- **Español:** Hay casillas de arriba sin marcar. Pulse «{button}» otra vez para aceptarlas todas y terminar.
-- **中文:** 上面还有未勾选的选项。再按一次“{button}”，即表示全部同意并完成。
+- **English:** I allow {pharmacy} to bill {patient}'s insurance or Medicare, and the pharmacist will tell me about any cost first.
+- **Español:** Autorizo a {pharmacy} a facturar al seguro o a Medicare de {patient}, y el farmacéutico me informará antes de cualquier costo.
+- **中文:** 我同意 {pharmacy} 向{patient}的保险或 Medicare 申报费用；如有费用，药剂师会先告诉我。
+
+### `sign.changeMind`
+
+- **English:** I can change my mind at any time.
+- **Español:** Puedo cambiar de opinión en cualquier momento.
+- **中文:** 我可以随时改变主意。
+
+### `sign.box2`
+
+- **English:** I have read and agree to The One Care's Terms of Use and Privacy Notice.
+- **Español:** Leí y acepto los Términos de uso y el Aviso de privacidad de The One Care.
+- **中文:** 我已阅读并同意 The One Care 的使用条款和隐私声明。
+
+### `sign.esign`
+
+- **English:** I agree that ticking these boxes and typing my name counts as my signature.
+- **Español:** Acepto que marcar estas casillas y escribir mi nombre cuenta como mi firma.
+- **中文:** 我同意：勾选这些方框并输入我的姓名即视为我的签名。

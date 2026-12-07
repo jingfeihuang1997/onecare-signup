@@ -20,7 +20,9 @@ export type VaccineId =
   | 'hib'
   | 'rotavirus'
   | 'polio'
-  | 'hepa';
+  | 'hepa'
+  /** RSV during pregnancy (Abrysvo only), a choice of its own (Hailey review, Dec 2026). */
+  | 'rsvPregnancy';
 
 export interface Pharmacy {
   id: string;
@@ -45,6 +47,8 @@ export interface Clinic {
   timeZone: string;
   /** Placeholder in square brackets until the real address is supplied. */
   address: string;
+  /** Where the clinic is held, named in the consent. Placeholder until supplied. */
+  facility: string;
   offeredVaccines: VaccineId[];
   /** null means: use the pharmacy's setting. */
   productChoice: boolean | null;
@@ -66,7 +70,7 @@ export interface Patient {
   lastName: string;
   preferredName: string;
   dob: DateOfBirth;
-  /** Optional. Never written to device memory. */
+  /** Required, as shown on the insurance card or ID. Never written to device memory. */
   sex: string | null;
   /** Where the confirmation goes. Required (SPEC 10.1, item 14). */
   email: string;
@@ -74,11 +78,8 @@ export interface Patient {
   emailOwner: EmailOwner | null;
 }
 
-/**
- * The patient, the person signing up the patient ("helper"), or someone else, named by
- * their relationship to the patient with the same list as "Your relationship to [name]".
- */
-export type EmailOwner = 'patient' | 'helper' | RelationshipId;
+/** "Mine", "[Name]'s" or "Someone else's" (Hailey review, Dec 2026). */
+export type EmailOwner = 'patient' | 'helper' | 'other';
 
 /** What the lookup returns about an existing record. Values arrive already masked. */
 export interface MaskedRecord {
@@ -117,6 +118,9 @@ export interface VaccineProduct {
   details: StringKey;
   /** Shows "Suggested for age N+" from this age. */
   suggestedFromAge?: number;
+  /** The product is offered only from / up to these ages (from its label). */
+  minAge?: number;
+  maxAge?: number;
 }
 
 /** A catalog entry. Its name and "Why it matters" copy live in the dictionaries. */
@@ -125,6 +129,8 @@ export interface Vaccine {
   /** Position in the list, used after the status sort. */
   displayOrder: number;
   products: VaccineProduct[];
+  /** The pharmacist picks the product: the products are listed for information only. */
+  pharmacistPicks?: boolean;
 }
 
 export type VaccineStatusKind = 'due' | 'had' | 'none';
@@ -141,6 +147,12 @@ export type ProductChoice =
   | { kind: 'product'; productId: string }
   | { kind: 'noPreference' }
   | { kind: 'askPharmacist' };
+
+/** What the person said about a recommended vaccine they did not pick. */
+export type VaccineDecision = 'notToday' | 'askAtVisit';
+
+/** "Anything you'd like the pharmacist to talk through?" */
+export type TalkTopic = 'sideEffects' | 'cost' | 'notSureNeed' | 'other';
 
 export interface VaccineSelection {
   vaccineId: VaccineId;
@@ -168,6 +180,8 @@ export type CardFieldName = keyof CardFields | 'medicareNumber';
 /** What the card reader found, with a confidence between 0 and 1 for each field. */
 export interface CardReading {
   side: CardSide;
+  /** False when no card details could be found in the picture (not a card, or unreadable). */
+  found: boolean;
   fields: Partial<Record<CardFieldName, { value: string; confidence: number }>>;
 }
 
@@ -190,6 +204,22 @@ export interface Insurance {
   entry: 'photo' | 'manual';
   /** Fields the reader was unsure about, for the person to check. */
   checkFields: CardFieldName[];
+  /** Fields filled in from the card photo and not changed since: shown as filled in for them. */
+  readFields: CardFieldName[];
+  /** "My card doesn't show these": no RxBIN or RxPCN on the card. */
+  rxNotShown: boolean;
+  /** Medicare drug plan (Part D) card, asked when Medicare pays for a picked vaccine only through Part D. */
+  partD: PartDCard;
+  /** Under 19 without insurance: the parent chose to continue and pay at the clinic. */
+  vfcContinue: boolean;
+}
+
+export interface PartDCard {
+  has: InsuranceAnswer | null;
+  planName: string;
+  memberId: string;
+  bin: string;
+  pcn: string;
 }
 
 // --- Optional details ------------------------------------------------------
@@ -221,57 +251,75 @@ export interface AddressSuggestion {
   zip: string;
 }
 
+export interface HealthAnswers {
+  /** True once the person answered every question shown and pressed "Save answers". */
+  saved: boolean;
+  /** Answers by question id. Every question starts unanswered. */
+  answers: Partial<Record<string, HealthAnswer>>;
+  /** Follow-ups to a "Yes": what the allergy is, and what the past reaction was. */
+  allergy: string;
+  reaction: string;
+}
+
+/** "How should we remind you about your visit?" Email is preselected; text never is. */
+export type ReminderChoice = 'email' | 'text' | 'both' | 'none';
+
 export interface Extras {
-  health: {
-    /** True once the person opened the questions and pressed "Save answers". */
-    saved: boolean;
-    /** One answer per question. All start as "no" (SPEC 5.6). */
-    answers: HealthAnswer[];
-  };
-  race: string | null;
+  health: HealthAnswers;
+  /** Race: any number of the standard categories. Optional. */
+  race: string[];
+  /** "Are you Hispanic or Latino?" Optional. */
+  ethnicity: string | null;
   address: HomeAddress | null;
-  /** The patient's phone number, in case the pharmacy needs to reach them. Optional. */
+  /** The patient's phone number, in case the pharmacy needs to reach them. */
   phone: string;
-  /** Reminders are opt-in, by email, by text message, or both. */
-  remindByEmail: boolean;
-  remindByText: boolean;
-  /** A different address for reminders. Empty: the confirmation email is used. */
-  reminderEmail: string;
-  /** A different number for reminders. Empty: the phone number already given is used. */
-  reminderPhone: string;
+  reminder: ReminderChoice;
   /** The person pressed "Skip for now". */
   skipped: boolean;
 }
 
-export type ExtrasItem = 'health' | 'address' | 'reminders' | 'more';
+export type ExtrasItem = 'health' | 'address' | 'reminders';
 
 // --- Signing ---------------------------------------------------------------
 
 export type SignerRole = 'patient' | 'helper';
-export type SignatureMethod = 'typed' | 'drawn';
 
 /** What the person has entered on the Sign step so far. */
 export interface SignState {
   signerRole: SignerRole | null;
+  /** The name typed as the signature. It must match the signer's name on file. */
   signerName: string;
-  method: SignatureMethod;
-  /** Drawn signature as a data URL. */
+  /** Typed (the default) or drawn as well (SPEC 5.7). The typed name is asked either way. */
+  method: 'typed' | 'drawn';
+  /** The drawn signature as a PNG data URL. Never written to device memory. */
   drawing: string | null;
-  agreeTyped: boolean;
+  /**
+   * The person chose "Myself" at the start, then said at signing that they are the patient's
+   * legal guardian or representative. Choosing the patient again returns to "Myself".
+   */
+  fromSelf: boolean;
+  /** Box 1: who is signing, consent to the vaccines, and billing when there is insurance. */
   pharmacyConsent: boolean;
+  /** Box 2: The One Care's Terms of Use and Privacy Notice. */
   onecareConsent: boolean;
 }
 
-/** The record stored with a submitted sign-up (SPEC 5.7). */
+/** The record stored with a submitted sign-up (SPEC 5.7, Hailey review Dec 2026). */
 export interface Signature {
   signerName: string;
   signerRole: SignerRole;
-  method: SignatureMethod;
-  /** Drawn signature as a data URL; null for a typed signature. */
+  method: 'typed' | 'drawn';
+  /** The drawn signature (PNG data URL), when drawn. */
   drawing: string | null;
   /** ISO 8601 timestamp. */
   signedAt: string;
   consentVersion: string;
+  /** The text of box 1 exactly as the signer read it, names filled in. */
+  consentText: string;
+  /** Versions of The One Care documents agreed to. */
+  termsVersion: string;
+  /** The Vaccine Information Statement shown for each vaccine, with its edition date. */
+  vis: { vaccineId: VaccineId; edition: string }[];
   userAgent: string;
 }
 
@@ -299,6 +347,10 @@ export interface SignupDraft {
     selections: VaccineSelection[];
     /** "I'm not sure what [name] needs". Sent along with any selections. */
     notSure: boolean;
+    /** "Not today" or "Ask the pharmacist at my visit", for recommended vaccines not picked. */
+    decisions: Partial<Record<VaccineId, VaccineDecision>>;
+    /** Optional topics to talk through, for a recommended vaccine marked "Not today". */
+    talkAbout: Partial<Record<VaccineId, TalkTopic[]>>;
   };
   insurance: Insurance;
   extras: Extras;
@@ -308,4 +360,21 @@ export interface SignupDraft {
   currentSection: DraftPosition;
   signature: Signature | null;
   confirmationId: string | null;
+  /** "Save these details on this device for next time?" null until asked; No by default. */
+  saveOnDevice: boolean | null;
+  /** The helper's details came from an earlier sign-up and must be confirmed before reuse. */
+  helperReuse: 'ask' | 'confirmed' | null;
+  /** Restored after a reload: some answers were not kept and must be given again. */
+  restored: boolean;
+  /** The previous person's details, offered to copy when adding another family member. */
+  household: Household | null;
+}
+
+/** What "Add another family member" can copy into editable fields. Never stored on the device. */
+export interface Household {
+  name: string;
+  address: EnteredAddress | null;
+  phone: string;
+  /** Plan details of "Other insurance" typed in or read from the card. */
+  card: CardFields | null;
 }

@@ -17,6 +17,8 @@ export interface AppConfig {
   mockDelayMs: number;
   /** Pause after the last keystroke before the record lookup runs, in milliseconds. */
   lookupDelayMs: number;
+  /** The current time, for "Sign-up for this clinic has closed". Tests fix it. */
+  now: () => Date;
 }
 
 export const defaultConfig: AppConfig = {
@@ -24,8 +26,9 @@ export const defaultConfig: AppConfig = {
   // On in the prototype so the "Welcome back" screens can be shown. Off by default in production.
   deviceMemory: true,
   insuranceRequired: true,
-  consentVersion: 'draft-2026-11',
+  consentVersion: 'draft-2026-12',
   demoNotice: true,
   mockDelayMs: 250,
   lookupDelayMs: 500,
+  now: () => new Date(),
 };

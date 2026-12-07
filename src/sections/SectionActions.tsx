@@ -10,10 +10,14 @@ interface SectionActionsProps {
   label?: string;
   /** Disables the primary button while something is in flight. */
   busy?: boolean;
+  /** Disables the primary button until something is done, such as ticking both consents. */
+  disabled?: boolean;
+  /** Id of text that says why the button is disabled. */
+  describedBy?: string;
 }
 
 /** The bottom row of a section: Back (when the shell offers it) and the primary button. */
-export function SectionActions({ beforeContinue, label, busy = false }: SectionActionsProps) {
+export function SectionActions({ beforeContinue, label, busy = false, disabled = false, describedBy }: SectionActionsProps) {
   const shell = useContext(ShellActionsContext);
   const { t } = useI18n();
   if (!shell) return null;
@@ -23,7 +27,8 @@ export function SectionActions({ beforeContinue, label, busy = false }: SectionA
       <Button
         variant="primary"
         grow
-        disabled={busy}
+        disabled={busy || disabled}
+        aria-describedby={describedBy}
         onClick={() => {
           void Promise.resolve(beforeContinue ? beforeContinue() : true).then((ok) => {
             if (ok) shell.onContinue();

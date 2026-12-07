@@ -1,4 +1,5 @@
 import { SEED_ADDRESSES, SEED_CARD_READINGS, SEED_CLINIC, SEED_RECORDS } from '../data/seed';
+import { isSampleCard } from '../data/sampleCards';
 import { VACCINE_IDS } from '../data/vaccines';
 import type { AddressSuggestion, DateOfBirth, VaccineStatus } from '../types';
 import type { SignupServices } from './types';
@@ -6,6 +7,18 @@ import type { SignupServices } from './types';
 interface MockOptions {
   /** How long each call takes. Tests pass 0. */
   delayMs?: number;
+  /**
+   * MOCK: holds the clinic this many days from today instead of on the seed date, so the
+   * demo never shows "Sign-up for this clinic has closed". Tests leave it out.
+   */
+  clinicDaysAhead?: number;
+  now?: () => Date;
+}
+
+function daysFrom(now: Date, days: number): string {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
 
 const MAX_SUGGESTIONS = 5;
@@ -51,7 +64,7 @@ function sameDate(a: DateOfBirth, b: DateOfBirth): boolean {
  * Mock services backed by the seed data. No network: nothing here calls a real endpoint.
  * Results are copies, so callers cannot change the seed.
  */
-export function createMockServices({ delayMs = 250 }: MockOptions = {}): SignupServices {
+export function createMockServices({ delayMs = 250, clinicDaysAhead, now = () => new Date() }: MockOptions = {}): SignupServices {
   const respond = <T>(value: T): Promise<T> =>
     new Promise((resolve) => {
       setTimeout(() => resolve(structuredClone(value)), delayMs);
@@ -67,7 +80,8 @@ export function createMockServices({ delayMs = 250 }: MockOptions = {}): SignupS
   return {
     getClinic(token) {
       if (token !== SEED_CLINIC.token) return fail(`No clinic for token "${token}"`);
-      return respond(SEED_CLINIC);
+      if (clinicDaysAhead === undefined) return respond(SEED_CLINIC);
+      return respond({ ...SEED_CLINIC, date: daysFrom(now(), clinicDaysAhead) });
     },
 
     lookupPatient(firstName, lastName, dob) {
@@ -96,7 +110,10 @@ export function createMockServices({ delayMs = 250 }: MockOptions = {}): SignupS
       return respond(statuses);
     },
 
-    readCard(_image, side, expect = 'other') {
+    // MOCK: there is no card reader yet. Only the sample card pictures are "read"; any other
+    // photo comes back as not found, so nothing made up is filled in from a real photo.
+    readCard(image, side, expect = 'other') {
+      if (!isSampleCard(image)) return respond({ side, found: false, fields: {} });
       return respond(SEED_CARD_READINGS[expect][side]);
     },
 

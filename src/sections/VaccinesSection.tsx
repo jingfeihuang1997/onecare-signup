@@ -5,10 +5,13 @@ import {
   Choice,
   Disclosure,
   Note,
+  Segmented,
   VaccineList,
   VaccineRow,
+  useSubHeading,
 } from '../components';
-import { formatDate, formatMonthYear, useI18n, type Translate } from '../i18n';
+import { HANDOUTS, WHY_SOURCE } from '../data/vaccineInfo';
+import { formatDate, formatMonthYear, useI18n, type StringKey, type Translate } from '../i18n';
 import {
   defaultProductChoice,
   fieldRules,
@@ -19,9 +22,16 @@ import {
   vaccineList,
   type VaccineListRow,
 } from '../state';
-import type { ProductChoice, VaccineId, VaccineProduct } from '../types';
+import type { ProductChoice, TalkTopic, VaccineDecision, VaccineId, VaccineProduct } from '../types';
 import { focusSoon } from './focusSoon';
 import { SectionActions } from './SectionActions';
+
+const TOPICS: readonly { id: TalkTopic; label: StringKey }[] = [
+  { id: 'sideEffects', label: 'vaccines.talk.sideEffects' },
+  { id: 'cost', label: 'vaccines.talk.cost' },
+  { id: 'notSureNeed', label: 'vaccines.talk.notSureNeed' },
+  { id: 'other', label: 'vaccines.talk.other' },
+];
 
 function sameChoice(a: ProductChoice | null, b: ProductChoice): boolean {
   if (!a || a.kind !== b.kind) return false;
@@ -34,6 +44,17 @@ function choiceLabel(choice: ProductChoice, products: readonly VaccineProduct[],
   return products.find((product) => product.id === choice.productId)?.name ?? '';
 }
 
+/** A link that opens in a new tab and says so to screen readers. */
+function NewTabLink({ href, children }: { href: string; children: string }) {
+  const { t } = useI18n();
+  return (
+    <a className="oc-link" href={href} target="_blank" rel="noreferrer">
+      {children}
+      <span className="oc-sr"> {t('common.newTab')}</span>
+    </a>
+  );
+}
+
 interface ProductChoiceProps {
   row: VaccineListRow;
   age: number | null;
@@ -43,13 +64,14 @@ interface ProductChoiceProps {
 /**
  * Product choice (SPEC 5.3): the product the patient had before comes first, already
  * chosen. The rest sit under "Other options (n)", which always ends with "No preference"
- * and "I'd like to ask the pharmacist".
+ * and "I'd like to ask the pharmacist". Only the products the label allows at this age are
+ * offered, each with one line of details (Hailey review, Dec 2026).
  */
 function ProductPicker({ row, age, onChoose }: ProductChoiceProps) {
   const { t } = useI18n();
   const { vaccine, status, selection } = row;
   const chosen = selection?.product ?? null;
-  const products = orderedProducts(vaccine, status);
+  const products = orderedProducts(vaccine, status, age);
   // Shown first: what is chosen now, else what the patient had before, else the first product.
   const first =
     products.find((product) => chosen?.kind === 'product' && product.id === chosen.productId) ??
@@ -106,24 +128,35 @@ function ProductPicker({ row, age, onChoose }: ProductChoiceProps) {
   );
 }
 
+const NOT_SURE_NOTE = 'vaccines-not-sure-note';
+
 /**
- * Vaccines (SPEC 5.3 and 10.1). Every vaccine the clinic offers is listed. The checkbox
- * adds a vaccine and opens its details; the chevron opens and folds them; one row is
- * open at a time. A folded, selected row shows its product in one line.
+ * Vaccines (SPEC 5.3, Hailey review Dec 2026). A line up front says several vaccines at one
+ * visit is fine. "Recommended for you" comes first, by age and the registry record, each
+ * with a one-line reason; everything else the clinic offers follows under "Other vaccines".
+ * The checkbox adds a vaccine and opens its details; the chevron opens and folds them; one
+ * row is open at a time. A recommended vaccine that is not picked can be marked "Not today"
+ * or "Ask the pharmacist at my visit".
  */
 export function VaccinesSection() {
   const { t, language } = useI18n();
   const { state, dispatch } = useSignup();
+  const Heading = useSubHeading();
   const [expanded, setExpanded] = useState<VaccineId | null>(null);
   const [showError, setShowError] = useState(false);
 
   const { draft, clinic } = state;
+  const { decisions, talkAbout } = draft.vaccines;
   const self = draft.forWhom === 'self';
   const name = patientCallName(draft);
   const { age } = fieldRules(state);
-  const { rows } = vaccineList(state);
+  const list = vaccineList(state);
   const withProducts = showsProductChoice(clinic);
-  const nothingChosen = draft.vaccines.selections.length === 0 && !draft.vaccines.notSure;
+  const { notSure } = draft.vaccines;
+  const nothingChosen =
+    draft.vaccines.selections.length === 0 &&
+    !notSure &&
+    !Object.values(decisions).includes('askAtVisit');
 
   const select = (row: VaccineListRow, selected: boolean) => {
     dispatch({
@@ -152,113 +185,204 @@ export function VaccinesSection() {
       : label;
   };
 
-  /** What a selected row says without being opened: the "had it" warning and the age note. */
+  /** What a selected row says without being opened: the "had it" reminder. */
   const reminder = (row: VaccineListRow) => {
     const { vaccine, status, selection } = row;
     const warn = status.status === 'had' && status.lastDate && !selection?.keptAfterWarning;
-    if (!warn && row.fitsAge) return undefined;
+    if (!warn || !status.lastDate) return undefined;
     return (
       <>
-        {!row.fitsAge ? (
-          <Note>{self ? t('vaccines.ageNote.self') : t('vaccines.ageNote', { name })}</Note>
-        ) : null}
-        {warn && status.lastDate ? (
-          <>
-            <Note>
-              {self
-                ? t('vaccines.hadWarning.self', { date: formatDate(status.lastDate, language) })
-                : t('vaccines.hadWarning', { name, date: formatDate(status.lastDate, language) })}
-            </Note>
-            <Actions>
-              <Button
-                small
-                grow
-                onClick={() => {
-                  dispatch({ type: 'vaccines/keep', vaccineId: vaccine.id });
-                  focusSoon(`vaccine-${vaccine.id}`);
-                }}
-              >
-                {t('vax.keep')}
-              </Button>
-              <Button
-                small
-                grow
-                onClick={() => {
-                  select(row, false);
-                  focusSoon(`vaccine-${vaccine.id}`);
-                }}
-              >
-                {t('vax.remove')}
-              </Button>
-            </Actions>
-          </>
+        <Note>
+          {self
+            ? t('vaccines.hadWarning.self', { date: formatDate(status.lastDate, language) })
+            : t('vaccines.hadWarning', { name, date: formatDate(status.lastDate, language) })}
+        </Note>
+        <Actions>
+          <Button
+            small
+            grow
+            onClick={() => {
+              dispatch({ type: 'vaccines/keep', vaccineId: vaccine.id });
+              focusSoon(`vaccine-${vaccine.id}`);
+            }}
+          >
+            {t('vax.keep')}
+          </Button>
+          <Button
+            small
+            grow
+            onClick={() => {
+              select(row, false);
+              focusSoon(`vaccine-${vaccine.id}`);
+            }}
+          >
+            {t('vax.remove')}
+          </Button>
+        </Actions>
+      </>
+    );
+  };
+
+  /** A recommended vaccine not picked: "Not today" or "Ask the pharmacist at my visit". */
+  const decide = (row: VaccineListRow) => {
+    const id = row.vaccine.id;
+    const decision = decisions[id] ?? null;
+    const topics = talkAbout[id] ?? [];
+    return (
+      <>
+        <Segmented<VaccineDecision>
+          label={`${t('vaccines.decide')}: ${t(`vaccine.${id}.short`)}`}
+          value={decision}
+          onChange={(value) =>
+            dispatch({ type: 'vaccines/decide', vaccineId: id, decision: value === decision ? null : value })
+          }
+          options={[
+            { value: 'notToday', label: t('vaccines.notToday') },
+            { value: 'askAtVisit', label: t('vaccines.askAtVisit') },
+          ]}
+        />
+        {decision === 'notToday' ? (
+          <fieldset className="oc-fieldset">
+            <legend className="oc-label">{t('vaccines.talk.legend')}</legend>
+            {TOPICS.map((topic) => (
+              <Choice
+                key={topic.id}
+                kind="checkbox"
+                title={t(topic.label)}
+                checked={topics.includes(topic.id)}
+                onChange={(checked) =>
+                  dispatch({
+                    type: 'vaccines/talk',
+                    vaccineId: id,
+                    topics: checked ? [...topics, topic.id] : topics.filter((item) => item !== topic.id),
+                  })
+                }
+              />
+            ))}
+          </fieldset>
         ) : null}
       </>
+    );
+  };
+
+  const row = (item: VaccineListRow, recommended: boolean) => {
+    const { vaccine, status } = item;
+    const checklist = vaccine.id === 'hepa' ? HANDOUTS.hepa : vaccine.id === 'hepb' ? HANDOUTS.hepb : null;
+    return (
+      <VaccineRow
+        key={vaccine.id}
+        checkboxId={`vaccine-${vaccine.id}`}
+        name={t(`vaccine.${vaccine.id}.name`)}
+        status={status.status}
+        statusLabel={statusLabel(item)}
+        line={t(item.line)}
+        selected={item.selection !== null}
+        onSelectedChange={(selected) => select(item, selected)}
+        expanded={expanded === vaccine.id}
+        onExpandedChange={(open) => setExpanded(open ? vaccine.id : null)}
+        pick={pickLine(item)}
+        reminder={reminder(item)}
+        unselected={recommended ? decide(item) : undefined}
+      >
+        <p className="oc-small">
+          {status.lastDate
+            ? t('vaccines.lastDose', { date: formatDate(status.lastDate, language) })
+            : t('vaccines.noDose')}
+        </p>
+        {withProducts && item.selection && !vaccine.pharmacistPicks ? (
+          <ProductPicker
+            row={item}
+            age={age}
+            onChoose={(product) => dispatch({ type: 'vaccines/product', vaccineId: vaccine.id, product })}
+          />
+        ) : null}
+        {vaccine.pharmacistPicks ? (
+          <div className="oc-stack oc-stack--tight">
+            <p className="oc-small">{t('vaccines.pharmacistPicks')}</p>
+            <ul className="oc-list">
+              {vaccine.products.map((product) => (
+                <li key={product.id}>
+                  <strong>{product.name}</strong>
+                  {t('common.separator')}
+                  {t(product.details)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <div>
+          <Disclosure label={t('why.matters')}>
+            <p>{t(`vaccine.${vaccine.id}.why`)}</p>
+            <p>
+              <NewTabLink href={WHY_SOURCE[vaccine.id]}>{t('vaccines.source')}</NewTabLink>
+            </p>
+            {checklist ? (
+              <p>
+                <NewTabLink href={checklist}>{t('vaccines.checklist')}</NewTabLink>
+              </p>
+            ) : null}
+          </Disclosure>
+          <Disclosure label={t('vax.about')}>
+            <p>{t('vaccines.aboutPlaceholder')}</p>
+          </Disclosure>
+          <Disclosure label={t('vax.goodToKnow')}>
+            <p>{t('vaccines.goodToKnowPlaceholder')}</p>
+          </Disclosure>
+        </div>
+      </VaccineRow>
     );
   };
 
   return (
     <>
       <p className="oc-lead">{self ? t('vaccines.lead.self') : t('vaccines.lead', { name })}</p>
-      <VaccineList>
-        {rows.map((row) => {
-          const { vaccine, status } = row;
-          return (
-            <VaccineRow
-              key={vaccine.id}
-              checkboxId={`vaccine-${vaccine.id}`}
-              name={t(`vaccine.${vaccine.id}.name`)}
-              status={status.status}
-              statusLabel={statusLabel(row)}
-              selected={row.selection !== null}
-              onSelectedChange={(selected) => select(row, selected)}
-              expanded={expanded === vaccine.id}
-              onExpandedChange={(open) => setExpanded(open ? vaccine.id : null)}
-              pick={pickLine(row)}
-              reminder={reminder(row)}
-            >
-              <p className="oc-small">
-                {status.lastDate
-                  ? t('vaccines.lastDose', { date: formatDate(status.lastDate, language) })
-                  : t('vaccines.noDose')}
-              </p>
-              {withProducts && row.selection ? (
-                <ProductPicker
-                  row={row}
-                  age={age}
-                  onChoose={(product) => dispatch({ type: 'vaccines/product', vaccineId: vaccine.id, product })}
-                />
-              ) : null}
-              <div>
-                <Disclosure label={t('why.matters')}>
-                  <p>{t(`vaccine.${vaccine.id}.why`)}</p>
-                </Disclosure>
-                <Disclosure label={t('vax.about')}>
-                  <p>{t('vaccines.aboutPlaceholder')}</p>
-                </Disclosure>
-                <Disclosure label={t('vax.goodToKnow')}>
-                  <p>{t('vaccines.goodToKnowPlaceholder')}</p>
-                </Disclosure>
-              </div>
-            </VaccineRow>
-          );
-        })}
-      </VaccineList>
+      <Note>{self ? t('vaccines.together') : t('vaccines.together.other', { name })}</Note>
+      {age !== null && age >= 18 ? (
+        <p className="oc-small">
+          <NewTabLink href={HANDOUTS.adults}>{t('vaccines.adultSheet')}</NewTabLink>
+        </p>
+      ) : null}
+
+      {/* "I'm not sure" stands alone: while it is ticked the list is greyed out and cannot be used. */}
+      <fieldset className="oc-fieldset oc-stack" disabled={notSure} aria-describedby={notSure ? NOT_SURE_NOTE : undefined}>
+        {list.recommended.length > 0 ? (
+          <>
+            <Heading className="oc-h2">
+              {self ? t('vaccines.recommended') : t('vaccines.recommended.other', { name })}
+            </Heading>
+            <VaccineList>{list.recommended.map((item) => row(item, true))}</VaccineList>
+          </>
+        ) : null}
+        {list.other.length > 0 ? (
+          <>
+            <Heading className="oc-h2">{t('vaccines.otherGroup')}</Heading>
+            <VaccineList>{list.other.map((item) => row(item, false))}</VaccineList>
+          </>
+        ) : null}
+      </fieldset>
+
+      {draft.vaccines.selections.length >= 2 ? <Note>{t('vaccines.multiple')}</Note> : null}
       <Choice
         kind="checkbox"
         top
         title={self ? t('vaccines.notSure.self') : t('vaccines.notSure', { name })}
         sub={t('vaccines.notSureSub')}
-        checked={draft.vaccines.notSure}
-        onChange={(notSure) => dispatch({ type: 'vaccines/notSure', notSure })}
+        checked={notSure}
+        onChange={(checked) => {
+          dispatch({ type: 'vaccines/notSure', notSure: checked });
+          if (checked) setExpanded(null);
+        }}
       />
+      {notSure ? (
+        <Note id={NOT_SURE_NOTE}>{self ? t('vaccines.notSureNote.self') : t('vaccines.notSureNote', { name })}</Note>
+      ) : null}
       {clinic ? (
         <p className="oc-small">
-          {t('vaccines.source', { registry: clinic.pharmacy.registry, pharmacy: clinic.pharmacy.name })}
+          {t('vaccines.registry', { registry: clinic.pharmacy.registry, pharmacy: clinic.pharmacy.name })}
         </p>
       ) : null}
       <div aria-live="polite">
-        {showError && nothingChosen ? <Note warn>{t('error.vaccines')}</Note> : null}
+        {showError && nothingChosen ? <Note error>{t('error.vaccines')}</Note> : null}
       </div>
       <SectionActions
         beforeContinue={() => {

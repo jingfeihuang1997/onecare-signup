@@ -1,3 +1,4 @@
+import { described } from '../test/described';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -38,11 +39,19 @@ describe('DateOfBirthField', () => {
     expect(screen.getByLabelText('Year')).toHaveFocus();
   });
 
+  it('splits a whole pasted date over day and year', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    // A maxLength on the day would cut the paste to "12" before it could spill over.
+    await user.click(screen.getByLabelText('Day'));
+    await user.paste('121954');
+    expect(screen.getByLabelText('Day')).toHaveValue('12');
+    expect(screen.getByLabelText('Year')).toHaveValue('1954');
+  });
+
   it('shows one error for the group', () => {
     render(<Harness error="Enter a real date." />);
-    expect(screen.getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription(
-      'Enter a real date.',
-    );
+    expect(screen.getByRole('group', { name: 'Date of birth' })).toHaveAccessibleDescription(described('Enter a real date.', 'For example: March, 5, 1950'));
     expect(screen.getByLabelText('Month')).toHaveAttribute('aria-invalid', 'true');
   });
 });

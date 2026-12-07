@@ -1,5 +1,4 @@
-import { defaultHealthAnswers } from '../data/healthQuestions';
-import type { Clinic, Helper, SignupDraft, VaccineStatus } from '../types';
+import type { Clinic, HealthAnswers, Helper, Insurance, SignupDraft, VaccineStatus } from '../types';
 
 /** Everything the store holds: what was loaded for this clinic and patient, and the draft. */
 export interface SignupState {
@@ -26,6 +25,29 @@ export function emptyHelper(): Helper {
   };
 }
 
+/** Health questions start unanswered (Hailey review, Dec 2026: never pre-set to "No"). */
+export function emptyHealth(): HealthAnswers {
+  return { saved: false, answers: {}, allergy: '', reaction: '' };
+}
+
+export function emptyInsurance(): Insurance {
+  return {
+    has: null,
+    kind: null,
+    medicareNumber: '',
+    ssnLast4: '',
+    card: { company: '', planName: '', bin: '', pcn: '', memberId: '', groupId: '' },
+    frontImage: null,
+    backImage: null,
+    entry: 'photo',
+    checkFields: [],
+    readFields: [],
+    rxNotShown: false,
+    partD: { has: null, planName: '', memberId: '', bin: '', pcn: '' },
+    vfcContinue: false,
+  };
+}
+
 export function createEmptyDraft(clinicToken: string, id: string = newDraftId()): SignupDraft {
   return {
     id,
@@ -43,27 +65,16 @@ export function createEmptyDraft(clinicToken: string, id: string = newDraftId())
     },
     lookup: { status: 'idle', record: null, confirmed: false },
     helper: emptyHelper(),
-    vaccines: { selections: [], notSure: false },
-    insurance: {
-      has: null,
-      kind: null,
-      medicareNumber: '',
-      ssnLast4: '',
-      card: { company: '', planName: '', bin: '', pcn: '', memberId: '', groupId: '' },
-      frontImage: null,
-      backImage: null,
-      entry: 'photo',
-      checkFields: [],
-    },
+    vaccines: { selections: [], notSure: false, decisions: {}, talkAbout: {} },
+    insurance: emptyInsurance(),
     extras: {
-      health: { saved: false, answers: defaultHealthAnswers() },
-      race: null,
+      health: emptyHealth(),
+      race: [],
+      ethnicity: null,
       address: null,
       phone: '',
-      remindByEmail: false,
-      remindByText: false,
-      reminderEmail: '',
-      reminderPhone: '',
+      // Email is preselected: the confirmation email is required. Text never is.
+      reminder: 'email',
       skipped: false,
     },
     sign: {
@@ -71,7 +82,7 @@ export function createEmptyDraft(clinicToken: string, id: string = newDraftId())
       signerName: '',
       method: 'typed',
       drawing: null,
-      agreeTyped: false,
+      fromSelf: false,
       pharmacyConsent: false,
       onecareConsent: false,
     },
@@ -79,6 +90,10 @@ export function createEmptyDraft(clinicToken: string, id: string = newDraftId())
     currentSection: 'start',
     signature: null,
     confirmationId: null,
+    saveOnDevice: null,
+    helperReuse: null,
+    restored: false,
+    household: null,
   };
 }
 

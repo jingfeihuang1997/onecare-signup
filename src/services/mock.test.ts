@@ -1,3 +1,4 @@
+import { sampleCardImage } from '../data/sampleCards';
 import { SEED_CLINIC, SEED_MARIA, SEED_NEW_PATIENT } from '../data/seed';
 import { referenceState } from '../test/fixtures';
 import { createMockServices } from './mock';
@@ -28,7 +29,7 @@ describe('mock services', () => {
     expect(clinic).toEqual(SEED_CLINIC);
     // A copy: changing the result must not change the seed.
     clinic.offeredVaccines.length = 0;
-    expect(SEED_CLINIC.offeredVaccines).toHaveLength(16);
+    expect(SEED_CLINIC.offeredVaccines).toHaveLength(17);
     await expect(services.getClinic('no-such-clinic')).rejects.toThrow();
   });
 
@@ -51,7 +52,7 @@ describe('mock services', () => {
 
   it('getVaccineStatus returns one status per vaccine', async () => {
     const statuses = await services.getVaccineStatus(SEED_MARIA.record.patientId);
-    expect(statuses).toHaveLength(16);
+    expect(statuses).toHaveLength(17);
     expect(statuses.find((status) => status.vaccineId === 'flu')).toEqual({
       vaccineId: 'flu',
       status: 'due',
@@ -61,13 +62,22 @@ describe('mock services', () => {
     expect(statuses.find((status) => status.vaccineId === 'rsv')?.status).toBe('had');
 
     const unknown = await services.getVaccineStatus(null);
-    expect(unknown).toHaveLength(16);
+    expect(unknown).toHaveLength(17);
     expect(unknown.every((status) => status.status === 'none' && status.lastDate === null)).toBe(true);
   });
 
-  it('readCard returns fields with a confidence between 0 and 1', async () => {
-    const front = await services.readCard('data:image/png;base64,AAAA', 'front');
-    const back = await services.readCard('data:image/png;base64,AAAA', 'back');
+  it('readCard finds nothing on a photo that is not the sample card', async () => {
+    expect(await services.readCard('data:image/png;base64,AAAA', 'front')).toEqual({
+      side: 'front',
+      found: false,
+      fields: {},
+    });
+  });
+
+  it('readCard returns fields with a confidence between 0 and 1 for the sample card', async () => {
+    const front = await services.readCard(sampleCardImage('front'), 'front');
+    const back = await services.readCard(sampleCardImage('back'), 'back');
+    expect(front.found).toBe(true);
     expect(Object.keys(front.fields)).toEqual(['company', 'planName', 'memberId', 'groupId']);
     expect(Object.keys(back.fields)).toEqual(['bin', 'pcn']);
     for (const field of [...Object.values(front.fields), ...Object.values(back.fields)]) {
@@ -78,7 +88,7 @@ describe('mock services', () => {
     // At least one low-confidence field per side, so the "please check" state can be shown.
     expect(Object.values(front.fields).some((field) => field.confidence < 0.7)).toBe(true);
 
-    const medicare = await services.readCard('data:image/png;base64,AAAA', 'front', 'medicare');
+    const medicare = await services.readCard(sampleCardImage('front'), 'front', 'medicare');
     expect(medicare.fields.medicareNumber?.value).toBe('1EG4-TE5-MK73');
   });
 
@@ -107,11 +117,12 @@ describe('mock services', () => {
       ...draft,
       signature: {
         signerName: 'Ana Lopez',
-        signerRole: 'helper' as const,
-        method: 'typed' as const,
-        drawing: null,
+        signerRole: 'helper' as const, method: 'typed' as const, drawing: null,
         signedAt: '2026-11-14T12:00:00.000Z',
-        consentVersion: 'draft-2026-11',
+        consentVersion: 'draft-2026-12',
+        consentText: 'I confirm.',
+        termsVersion: 'terms-2026-08-08',
+        vis: [],
         userAgent: 'test',
       },
     };

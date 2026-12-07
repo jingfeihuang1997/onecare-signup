@@ -1,3 +1,4 @@
+import { described } from '../test/described';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { STORAGE_KEY } from '../state';
@@ -16,9 +17,9 @@ import {
 // Insurance (SPEC 5.4 and 10.1, item 15).
 
 /** Maria, signed up by Ana, up to the Insurance section of option A. */
-async function toInsurance() {
+async function toInsurance(save = false) {
   const view = await start('/a', 'Someone else');
-  await passPatientFound();
+  await passPatientFound(save);
   await atPath('/a/signup/helper');
   await passHelper();
   await atPath('/a/signup/vaccines');
@@ -32,7 +33,8 @@ const fileInputs = (side: string, capture: boolean) =>
   [...document.querySelectorAll<HTMLInputElement>(`input[type=file][data-side=${side}]`)].filter(
     (input) => input.hasAttribute('capture') === capture,
   );
-const photo = (name: string) => new File(['image-bytes'], name, { type: 'image/jpeg' });
+// Big enough to pass the readability check (a tiny image is turned away).
+const photo = (name: string) => new File(['x'.repeat(5000)], name, { type: 'image/jpeg' });
 
 function fakeStream() {
   const stop = vi.fn();
@@ -96,8 +98,8 @@ describe('Insurance: do you have health insurance?', () => {
     expect(main().getByText(/^You can still sign up without insurance\./)).toBeInTheDocument();
     await press('Continue');
     await atPath('/a/signup/extras');
-    expect(head('Insurance and Medicare')).toHaveTextContent('No insurance');
-    expect(head('Insurance and Medicare').closest('.oc-panel')).toHaveClass('is-done');
+    expect(head('Insurance')).toHaveTextContent('No insurance');
+    expect(head('Insurance').closest('.oc-panel')).toHaveClass('is-done');
   });
 
   it('"I\'m not sure" completes the section too', async () => {
@@ -106,24 +108,24 @@ describe('Insurance: do you have health insurance?', () => {
     expect(main().getByText(/^That is fine\. Bring any insurance or Medicare card to the clinic/)).toBeInTheDocument();
     await press('Continue');
     await atPath('/a/signup/extras');
-    expect(head('Insurance and Medicare')).toHaveTextContent('Not sure. The pharmacist will check at the clinic.');
+    expect(head('Insurance')).toHaveTextContent('Not sure. The pharmacist will check at the clinic.');
   });
 
   it('validates on Continue', async () => {
     await toInsurance();
     await press('Continue');
-    expect(main().getByText("Choose Yes, No or I'm not sure.")).toBeInTheDocument();
+    expect(main().getByText("Please select Yes, No, or I'm not sure.")).toBeInTheDocument();
 
     await pick('Yes');
     await press('Continue');
     expect(
-      main().getByText('Add photos of the front and back of the card, or enter the details manually.'),
+      main().getByText('Please add photos of the front and back of the card, or select "Enter details manually."'),
     ).toBeInTheDocument();
 
     await press('Enter details manually');
     await press('Continue');
-    expect(main().getByText('Choose the insurance type.')).toBeInTheDocument();
-    expect(head('Insurance and Medicare')).toHaveAttribute('aria-expanded', 'true');
+    expect(main().getByText('Please select the type of insurance.')).toBeInTheDocument();
+    expect(head('Insurance')).toHaveAttribute('aria-expanded', 'true');
   });
 });
 
@@ -142,7 +144,7 @@ describe('Insurance: the card photos', () => {
     expect(main().queryByText(/QR/)).not.toBeInTheDocument();
   });
 
-  it('uploads both sides, says what was read, and completes the section', async () => {
+  it('uploads both sides; a photo that is not a card it can read is kept, and nothing is made up', async () => {
     const clicked = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined);
     await toInsurance();
     await pick('Yes');
@@ -158,38 +160,49 @@ describe('Insurance: the card photos', () => {
     expect(await main().findByRole('img', { name: 'Photo of the back of the card' })).toBeInTheDocument();
     expect(main().getByRole('img', { name: 'Photo of the front of the card' })).toBeInTheDocument();
     expect(main().getByRole('button', { name: `Replace photo${FRONT}` })).toBeInTheDocument();
-    expect(
-      await main().findByText(
-        'We read this from the card: Sample Health Plan · SMP000123456. If it is not right, choose "Enter details manually".',
-      ),
-    ).toBeInTheDocument();
+    expect(await main().findByText(/^We could not read card details in this photo\./)).toBeInTheDocument();
+    expect(main().queryByText('Details from the card')).not.toBeInTheDocument();
+    expect(main().queryByLabelText('Insurance company')).not.toBeInTheDocument();
 
+    // The last 4 of the SSN is asked on the photo path too.
+    await press('Continue');
+    expect(main().getByLabelText(SSN)).toHaveAccessibleDescription(
+      /Please enter the last 4 digits of the Social Security number\./,
+    );
+    await userEvent.type(main().getByLabelText(SSN), '1234');
     await press('Continue');
     await atPath('/a/signup/extras');
-    expect(head('Insurance and Medicare')).toHaveTextContent('Sample Health Plan · front and back photos added');
+    expect(head('Insurance')).toHaveTextContent('Insurance · front and back photos added');
   });
 
-  it('what the photo filled in can be checked and corrected by hand', async () => {
+  it('a card it can read fills the same fields as typing, marked as filled in, and each can be corrected', async () => {
     await toInsurance();
     await pick('Yes');
-    const [front] = fileInputs('front', false);
-    if (!front) throw new Error('upload input exists');
-    await userEvent.upload(front, photo('front.jpg'));
-    await main().findByText(/^We read this from the card/);
-    await press('Enter details manually');
+    // The demo has no card reader: only the sample card is "read".
+    await press('Demo: try a sample card');
+    expect(await main().findByText('Details from the card')).toBeInTheDocument();
+    expect(main().getByText(/^We filled these in from the photos\./)).toBeInTheDocument();
 
-    // The details read from the card arrive under "Other insurance".
+    // The details read from the card arrive under "Other insurance", which can still be changed.
     expect(main().getByRole('radio', { name: 'Other insurance' })).toBeChecked();
     expect(main().getByLabelText('Insurance company')).toHaveValue('Sample Health Plan');
     expect(main().getByLabelText('Plan name')).toHaveValue('Sample PPO');
     expect(main().getByLabelText('Member ID')).toHaveValue('SMP000123456');
+    expect(main().getByLabelText('Member ID')).toHaveClass('is-autofilled');
     // The low-confidence reading is pointed out; the others are not.
-    const check = 'Please check this one. The photo was hard to read here.';
-    expect(main().getByLabelText('Group ID (optional)')).toHaveAccessibleDescription(check);
+    const check = 'Please check this number. It was hard to read in the photo.';
+    expect(main().getByLabelText('RxGrp or group number (optional)')).toHaveAccessibleDescription(check);
     expect(main().getByLabelText('Member ID')).not.toHaveAccessibleDescription(check);
     // Correcting a field clears its mark.
-    await userEvent.type(main().getByLabelText('Group ID (optional)'), '5');
-    expect(main().getByLabelText('Group ID (optional)')).not.toHaveAccessibleDescription(check);
+    await userEvent.type(main().getByLabelText('RxGrp or group number (optional)'), '5');
+    expect(main().getByLabelText('RxGrp or group number (optional)')).not.toHaveAccessibleDescription(check);
+    expect(main().getByLabelText('RxGrp or group number (optional)')).not.toHaveClass('is-autofilled');
+
+    // Medicare and back.
+    await pick('Medicare');
+    expect(main().getByLabelText('Medicare number (MBI)')).toBeInTheDocument();
+    await pick('Other insurance');
+    expect(main().getByLabelText('Insurance company')).toHaveValue('Sample Health Plan');
   });
 
   it('takes a dropped photo', async () => {
@@ -345,16 +358,16 @@ describe('Insurance: details typed in', () => {
     await press('Enter details manually');
     await pick('Medicare');
     expect(main().getByText('On file at Cedar Lane Pharmacy: Medicare number ending K73.')).toBeInTheDocument();
-    expect(main().getByLabelText('Medicare number (MBI)')).toHaveAccessibleDescription(
-      'Use the number on the red, white and blue Medicare card.',
-    );
+    expect(main().getByLabelText('Medicare number (MBI)')).toHaveAccessibleDescription(/^For example 1EG4-TE5-MK72\./);
     expect(main().getByLabelText(SSN)).toHaveAttribute('inputmode', 'numeric');
 
     await press('Continue');
     expect(main().getByLabelText('Medicare number (MBI)')).toHaveAccessibleDescription(
-      /Enter the 11-character Medicare number, like 1EG4-TE5-MK73\./,
+      /Please enter the 11-character Medicare number from the red, white and blue card\./,
     );
-    expect(main().getByLabelText(SSN)).toHaveAccessibleDescription('Enter the last 4 digits.');
+    expect(main().getByLabelText(SSN)).toHaveAccessibleDescription(
+      /Please enter the last 4 digits of the Social Security number\./,
+    );
     expect(main().getByLabelText('Medicare number (MBI)')).toHaveFocus();
 
     // Formatted as it is typed; the SSN keeps four digits.
@@ -365,62 +378,59 @@ describe('Insurance: details typed in', () => {
 
     await press('Continue');
     await atPath('/a/signup/extras');
-    expect(head('Insurance and Medicare')).toHaveTextContent('Medicare · number added');
+    expect(head('Insurance')).toHaveTextContent('Medicare · number added');
   });
 
-  it('Other insurance: company, plan name, BIN, PCN, member ID, optional group ID, and the last 4 of the SSN', async () => {
+  it('Other insurance: company, plan name, member ID, RxBIN, optional RxPCN and group, and the last 4 of the SSN', async () => {
     await toInsurance();
     await pick('Yes');
     await press('Enter details manually');
     await pick('Other insurance');
-    expect(main().getByLabelText('Insurance company')).toHaveAccessibleDescription('As shown on the card.');
-    expect(main().getByLabelText('Group ID (optional)')).toHaveAccessibleDescription(
-      'Enter it if it is shown on the card.',
-    );
+    expect(main().getByLabelText('Insurance company')).toHaveAccessibleDescription(described('As shown on the card.'));
+    expect(main().getByLabelText('RxGrp or group number (optional)')).toHaveAccessibleDescription(described('Enter it if it is shown on the card.'));
 
     await press('Continue');
-    for (const label of ['Insurance company', 'Plan name', 'BIN', 'PCN']) {
-      expect(main().getByLabelText(label)).toHaveAccessibleDescription(
-        /Enter this detail as it is shown on the card\./,
-      );
+    for (const label of ['Insurance company', 'Plan name']) {
+      expect(main().getByLabelText(label)).toHaveAccessibleDescription(/Please enter this as shown on the card\./);
     }
-    expect(main().getByLabelText('Member ID')).toHaveAccessibleDescription('Enter the member ID.');
-    expect(main().getByLabelText(SSN)).toHaveAccessibleDescription('Enter the last 4 digits.');
+    expect(main().getByLabelText('Member ID')).toHaveAccessibleDescription(
+      described('Please enter the member ID as shown on the card.'),
+    );
+    expect(main().getByLabelText('RxBIN')).toHaveAccessibleDescription(/The RxBIN is 6 digits\./);
+    expect(main().getByLabelText('RxPCN (if shown on your card)')).not.toHaveAccessibleDescription(/Please/);
+    expect(main().getByLabelText(SSN)).toHaveAccessibleDescription(
+      /Please enter the last 4 digits of the Social Security number\./,
+    );
     expect(main().getByLabelText('Insurance company')).toHaveFocus();
 
     await userEvent.type(main().getByLabelText('Insurance company'), 'Acme Health');
     await userEvent.type(main().getByLabelText('Plan name'), 'Gold');
-    await userEvent.type(main().getByLabelText('BIN'), '111111');
-    await userEvent.type(main().getByLabelText('PCN'), 'ACME');
     await userEvent.type(main().getByLabelText('Member ID'), 'A1');
+    await userEvent.type(main().getByLabelText('RxBIN'), '111111');
     await userEvent.type(main().getByLabelText(SSN), '1234');
-    // The group ID stays empty: it is optional.
+    // RxPCN and the group stay empty: they are optional.
     await press('Continue');
     await atPath('/a/signup/extras');
-    expect(head('Insurance and Medicare')).toHaveTextContent('Acme Health · typed in');
+    expect(head('Insurance')).toHaveTextContent('Acme Health · typed in');
   });
 });
 
 describe('Insurance: privacy', () => {
   it('never writes the Medicare number, the SSN digits, card details or photos to the device', async () => {
-    const view = await toInsurance();
+    const view = await toInsurance(true);
     await pick('Yes');
-    const [front] = fileInputs('front', false);
-    const [back] = fileInputs('back', false);
-    if (!front || !back) throw new Error('upload inputs exist');
-    await userEvent.upload(front, photo('front.jpg'));
-    await userEvent.upload(back, photo('back.jpg'));
-    await main().findByText(/^We read this from the card/);
+    await press('Demo: try a sample card');
+    await main().findByText('Details from the card');
     await press('Enter details manually');
     await pick('Medicare');
-    await userEvent.type(main().getByLabelText('Medicare number (MBI)'), '9ZZ9ZZ9ZZ99');
+    await userEvent.type(main().getByLabelText('Medicare number (MBI)'), '2AC4HJ7KM99');
     await userEvent.type(main().getByLabelText(SSN), '9876');
     await press('Continue');
     await atPath('/a/signup/extras');
 
     const stored = view.storage.getItem(STORAGE_KEY) ?? '';
     expect(stored).toContain('Maria');
-    for (const secret of ['9ZZ9', '9876', 'Sample Health Plan', 'SMP000123456', '0001234', 'data:image', 'medicare', 'insurance":']) {
+    for (const secret of ['2AC4', '9876', 'Sample Health Plan', 'SMP000123456', '0001234', 'data:image', 'medicare', 'insurance":']) {
       expect(stored, `"${secret}" reached device memory`).not.toContain(secret);
     }
     // The section still counts as finished in the progress list: that is all that is kept.

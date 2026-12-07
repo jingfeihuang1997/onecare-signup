@@ -3,7 +3,7 @@ import { defaultConfig, type AppConfig } from '../app/config';
 import { ServicesContext, defaultServices, type SignupServices } from '../services';
 import type { SignupDraft } from '../types';
 import { SignupContext, type SignupStore } from './context';
-import { createDeviceMemory, type DeviceMemory } from './deviceMemory';
+import { createDeviceMemory, writeTabDraftId, type DeviceMemory } from './deviceMemory';
 import { createInitialState } from './draft';
 import { signupReducer } from './reducer';
 
@@ -54,6 +54,7 @@ export function SignupProvider({
 
   useEffect(() => {
     deviceMemory.saveDraft(state.draft);
+    if (state.draft.forWhom !== null) writeTabDraftId(state.draft.id);
   }, [deviceMemory, state.draft]);
 
   const store = useMemo<SignupStore>(

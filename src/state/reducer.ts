@@ -3,9 +3,11 @@ import type {
   CardFields,
   Clinic,
   Extras,
-  HealthAnswer,
+  HealthAnswers,
   Helper,
+  Household,
   Insurance,
+  PartDCard,
   LookupResult,
   Patient,
   ProductChoice,
@@ -13,11 +15,15 @@ import type {
   SignState,
   Signature,
   SignupDraft,
+  TalkTopic,
+  VaccineDecision,
   VaccineId,
   VaccineStatus,
 } from '../types';
-import { createEmptyDraft, type SignupState } from './draft';
+import { createEmptyDraft, emptyHelper, type SignupState } from './draft';
 import { nextSection } from './selectors';
+import { patientFullName } from './summaries';
+import { isFilled } from './validation';
 
 export type SignupAction =
   | { type: 'clinic/loaded'; clinic: Clinic }
@@ -31,19 +37,34 @@ export type SignupAction =
   | { type: 'vaccines/product'; vaccineId: VaccineId; product: ProductChoice | null }
   | { type: 'vaccines/keep'; vaccineId: VaccineId }
   | { type: 'vaccines/notSure'; notSure: boolean }
-  | { type: 'insurance/update'; patch: Partial<Omit<Insurance, 'card'>> }
+  | { type: 'vaccines/decide'; vaccineId: VaccineId; decision: VaccineDecision | null }
+  | { type: 'vaccines/talk'; vaccineId: VaccineId; topics: TalkTopic[] }
+  | { type: 'insurance/update'; patch: Partial<Omit<Insurance, 'card' | 'partD'>> }
   | { type: 'insurance/card'; patch: Partial<CardFields> }
-  | { type: 'insurance/check'; add?: readonly CardFieldName[]; remove?: readonly CardFieldName[] }
+  | { type: 'insurance/partD'; patch: Partial<PartDCard> }
+  | {
+      type: 'insurance/check';
+      /** Fields to check: read with low confidence. */
+      add?: readonly CardFieldName[];
+      /** Fields the person changed: no longer marked as to check or as read from the card. */
+      remove?: readonly CardFieldName[];
+      /** Fields filled in from the card photo. */
+      read?: readonly CardFieldName[];
+    }
   | { type: 'extras/update'; patch: Partial<Omit<Extras, 'health' | 'skipped'>> }
-  | { type: 'extras/answer'; index: number; answer: HealthAnswer }
-  | { type: 'extras/saveHealth'; answers?: readonly HealthAnswer[] }
+  | { type: 'extras/saveHealth'; health: Omit<HealthAnswers, 'saved'> }
   | { type: 'extras/skip' }
   | { type: 'sign/update'; patch: Partial<SignState> }
+  /** At signing, someone who chose "Myself" says they are the patient's legal guardian or representative. */
+  | { type: 'sign/guardianSigns' }
+  /** ...and back: the patient signs for themselves after all. */
+  | { type: 'sign/patientSigns' }
   | { type: 'section/open'; section: SectionId }
   | { type: 'section/continue'; section: SectionId }
   | { type: 'submitted'; signature: Signature; confirmationId: string }
   | { type: 'draft/restore'; draft: SignupDraft }
-  | { type: 'draft/another'; id?: string }
+  | { type: 'draft/update'; patch: Partial<Pick<SignupDraft, 'saveOnDevice' | 'helperReuse' | 'restored'>> }
+  | { type: 'draft/another'; id?: string; family?: boolean }
   | { type: 'draft/reset' };
 
 function withDraft(state: SignupState, patch: Partial<SignupDraft>): SignupState {
@@ -160,7 +181,14 @@ export function signupReducer(state: SignupState, action: SignupAction): SignupS
             { vaccineId: action.vaccineId, product: action.product ?? null, keptAfterWarning: false },
           ]
         : others;
-      return withDraft(state, { vaccines: { ...draft.vaccines, selections } });
+      // Picking a vaccine replaces "Not today" or "Ask at my visit" for it.
+      const decisions = { ...draft.vaccines.decisions };
+      const talkAbout = { ...draft.vaccines.talkAbout };
+      if (action.selected) {
+        delete decisions[action.vaccineId];
+        delete talkAbout[action.vaccineId];
+      }
+      return withDraft(state, { vaccines: { ...draft.vaccines, selections, decisions, talkAbout } });
     }
 
     case 'vaccines/product':
@@ -187,9 +215,31 @@ export function signupReducer(state: SignupState, action: SignupAction): SignupS
         },
       });
 
+    case 'vaccines/decide': {
+      const decisions = { ...draft.vaccines.decisions };
+      const talkAbout = { ...draft.vaccines.talkAbout };
+      if (action.decision === null) delete decisions[action.vaccineId];
+      else decisions[action.vaccineId] = action.decision;
+      if (action.decision !== 'notToday') delete talkAbout[action.vaccineId];
+      return withDraft(state, { vaccines: { ...draft.vaccines, decisions, talkAbout } });
+    }
+
+    case 'vaccines/talk':
+      return withDraft(state, {
+        vaccines: {
+          ...draft.vaccines,
+          talkAbout: { ...draft.vaccines.talkAbout, [action.vaccineId]: action.topics },
+        },
+      });
+
     case 'vaccines/notSure':
-      // "Not sure" clears nothing: it is sent along with any selections.
-      return withDraft(state, { vaccines: { ...draft.vaccines, notSure: action.notSure } });
+      // "I'm not sure" stands alone (Dec 2026 review): the pharmacist goes through what the
+      // patient needs, so anything picked or decided above is cleared and the list is greyed out.
+      return withDraft(state, {
+        vaccines: action.notSure
+          ? { ...draft.vaccines, notSure: true, selections: [], decisions: {}, talkAbout: {} }
+          : { ...draft.vaccines, notSure: false },
+      });
 
     case 'insurance/update':
       return withDraft(state, { insurance: { ...draft.insurance, ...action.patch } });
@@ -199,34 +249,27 @@ export function signupReducer(state: SignupState, action: SignupAction): SignupS
         insurance: { ...draft.insurance, card: { ...draft.insurance.card, ...action.patch } },
       });
 
+    case 'insurance/partD':
+      return withDraft(state, {
+        insurance: { ...draft.insurance, partD: { ...draft.insurance.partD, ...action.patch } },
+      });
+
     case 'insurance/check': {
       // Merged here, not by the caller: two card readings can finish one after the other.
       const kept = draft.insurance.checkFields.filter((field) => !action.remove?.includes(field));
       const checkFields = [...new Set([...kept, ...(action.add ?? [])])];
-      return withDraft(state, { insurance: { ...draft.insurance, checkFields } });
+      const keptRead = draft.insurance.readFields.filter((field) => !action.remove?.includes(field));
+      const readFields = [...new Set([...keptRead, ...(action.read ?? [])])];
+      return withDraft(state, { insurance: { ...draft.insurance, checkFields, readFields } });
     }
 
     case 'extras/update':
       return withDraft(state, { extras: { ...draft.extras, ...action.patch } });
 
-    case 'extras/answer': {
-      if (action.index < 0 || action.index >= draft.extras.health.answers.length) return state;
-      const answers = draft.extras.health.answers.map((answer, index) =>
-        index === action.index ? action.answer : answer,
-      );
+    case 'extras/saveHealth':
       return withDraft(state, {
-        extras: { ...draft.extras, health: { ...draft.extras.health, answers } },
+        extras: { ...draft.extras, health: { ...action.health, answers: { ...action.health.answers }, saved: true } },
       });
-    }
-
-    case 'extras/saveHealth': {
-      // The answers given, where there is one per question; else the ones already in the draft.
-      const answers =
-        action.answers && action.answers.length === draft.extras.health.answers.length
-          ? [...action.answers]
-          : draft.extras.health.answers;
-      return withDraft(state, { extras: { ...draft.extras, health: { saved: true, answers } } });
-    }
 
     case 'extras/skip':
       return withDraft(state, {
@@ -237,6 +280,29 @@ export function signupReducer(state: SignupState, action: SignupAction): SignupS
 
     case 'sign/update':
       return withDraft(state, { sign: { ...draft.sign, ...action.patch } });
+
+    case 'sign/guardianSigns':
+      // The form now belongs to someone signing for the patient: "Your details" is added,
+      // with the relationship that allows it. The email stays the patient's.
+      if (draft.forWhom !== 'self') return state;
+      return withDraft(state, {
+        forWhom: 'other',
+        patient: { ...draft.patient, emailOwner: draft.patient.emailOwner ?? 'patient' },
+        helper: { ...emptyHelper(), relationship: 'guardian' },
+        helperReuse: null,
+        sign: { ...draft.sign, signerRole: 'helper', signerName: '', drawing: null, fromSelf: true },
+      });
+
+    case 'sign/patientSigns':
+      if (!draft.sign.fromSelf) {
+        return withDraft(state, { sign: { ...draft.sign, signerRole: 'patient', signerName: '', drawing: null } });
+      }
+      return withDraft(state, {
+        forWhom: 'self',
+        helper: emptyHelper(),
+        confirmed: without(draft.confirmed, 'helper'),
+        sign: { ...draft.sign, signerRole: 'patient', signerName: '', drawing: null, fromSelf: false },
+      });
 
     case 'section/open':
       return withDraft(state, { currentSection: action.section });
@@ -260,10 +326,40 @@ export function signupReducer(state: SignupState, action: SignupAction): SignupS
     case 'draft/restore':
       return { ...state, statuses: [], draft: action.draft };
 
+    case 'draft/update':
+      return withDraft(state, action.patch);
+
     case 'draft/another': {
-      // "Sign up another person": back to Start, helper details kept (SPEC 5.5).
+      // "Sign up another person": back to Start, helper details kept (SPEC 5.5). They are
+      // reused only once the helper confirms they are still the same person (Hailey review).
       const fresh = createEmptyDraft(draft.clinicToken, action.id);
-      return { ...state, statuses: [], draft: { ...fresh, helper: draft.helper } };
+      // "Add another family member": the person who just signed up for themselves becomes
+      // the helper, and address, phone and plan can be copied into editable fields.
+      const helper: Helper =
+        action.family && draft.forWhom === 'self'
+          ? { ...emptyHelper(), firstName: draft.patient.firstName, lastName: draft.patient.lastName, phone: draft.extras.phone }
+          : draft.helper;
+      const card = draft.insurance.has === 'yes' && draft.insurance.kind !== 'medicare' ? draft.insurance.card : null;
+      const household: Household | null = action.family
+        ? {
+            name: patientFullName(draft),
+            address: draft.extras.address?.kind === 'entered' ? draft.extras.address : null,
+            phone: draft.extras.phone,
+            card: card && Object.values(card).some(isFilled) ? { ...card } : null,
+          }
+        : null;
+      return {
+        ...state,
+        statuses: [],
+        draft: {
+          ...fresh,
+          helper,
+          helperReuse: isFilled(helper.firstName) ? 'ask' : null,
+          household,
+          saveOnDevice: draft.saveOnDevice,
+          patient: { ...fresh.patient, email: action.family ? draft.patient.email : '' },
+        },
+      };
     }
 
     case 'draft/reset':

@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { described } from '../test/described';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SEED_NEW_PATIENT } from '../data/seed';
 import { STORAGE_KEY } from '../state';
@@ -39,24 +40,31 @@ async function toExtras(option: '/a' | '/b' = '/a', found = false) {
 const healthBlock = () => main().getByRole('heading', { name: 'Health questions' }).closest('.oc-card') as HTMLElement;
 /** The address suggestions only: the Race select has options too. */
 const suggestions = async () => within(await main().findByRole('listbox')).getAllByRole('option');
-const answerTo = (number: number) => within(main().getByRole('group', { name: `Answer to question ${number}` }));
 const tick = (name: string) => userEvent.click(main().getByRole('checkbox', { name }));
+/** The Yes / No / Not sure group of a question, named by the question's own text. */
+const answerTo = (number: number) => within(main().getByRole('group', { name: new RegExp(`^${number}\\. `) }));
+const answerAll = async (answer: 'Yes' | 'No' | 'Not sure') => {
+  for (const group of main().getAllByRole('group', { name: /^\d+\. / })) {
+    await userEvent.click(within(group).getByRole('button', { name: answer }));
+  }
+};
 
 describe('Save time at the clinic: everything on view', () => {
   it('shows every part at once, with nothing folded', async () => {
     await toExtras();
     expect(main().getByText('Optional. Anything you add now is one less form at the clinic.')).toBeInTheDocument();
-    for (const title of ['Health questions', "Daniel's home address", 'Reminders']) {
+    // Without insurance the address is optional, so it is asked here (with it, in Insurance).
+    for (const title of ['Health questions', "Daniel's home address (optional)"]) {
       expect(main().getByRole('heading', { name: title })).toBeInTheDocument();
     }
     expect(main().getByRole('combobox', { name: 'Start typing the address' })).toBeInTheDocument();
     expect(main().getByLabelText('Phone number (optional)')).toHaveAccessibleDescription(
-      'In case the pharmacy needs to reach Daniel.',
+      described('In case the pharmacy needs to reach Daniel. Text reminders go here.'),
     );
-    expect(main().getByRole('checkbox', { name: 'Remind me by email' })).not.toBeChecked();
-    expect(main().getByRole('checkbox', { name: 'Remind me by text message' })).not.toBeChecked();
-    expect(main().getByLabelText('Race (optional)')).toBeInTheDocument();
-    // Sex moved to the Patient section.
+    expect(main().getByRole('group', { name: 'How should we remind you about the visit?' })).toBeInTheDocument();
+    expect(main().getByRole('group', { name: 'Race (optional). Select all that apply.' })).toBeInTheDocument();
+    expect(main().getByRole('group', { name: 'Is Daniel Hispanic or Latino? (optional)' })).toBeInTheDocument();
+    // Sex is asked with the patient's details.
     expect(main().queryByLabelText(/^Sex/)).not.toBeInTheDocument();
     // Nothing here folds: the only disclosure is "Why we ask".
     expect(
@@ -66,19 +74,19 @@ describe('Save time at the clinic: everything on view', () => {
     ).toEqual(['Why we ask']);
   });
 
-  it('highlights the health questions, and says "Not started" until they are opened and saved', async () => {
+  it('highlights the health questions, says only the pharmacy sees them, and "Not started" until saved', async () => {
     await toExtras();
     expect(healthBlock()).toHaveClass('oc-card--tint');
-    expect(healthBlock()).toHaveTextContent('Answer these now to save time at the clinic.');
+    expect(healthBlock()).toHaveTextContent('Only Cedar Lane Pharmacy sees these answers.');
     expect(healthBlock()).toHaveTextContent('Not started');
-    expect(healthBlock()).not.toHaveTextContent(/all set to No|are No/);
     expect(within(healthBlock()).getByRole('button', { name: 'Answer health questions' })).toBeInTheDocument();
   });
 
-  it('"Why we ask" explains every part of the section', async () => {
+  it('"Why we ask" explains every part of the section, with no draft notice', async () => {
     await toExtras();
     await press('Why we ask');
-    const reasons = within(main().getByText('Draft wording, not yet approved.').parentElement as HTMLElement);
+    expect(main().queryByText('Draft wording, not yet approved.')).not.toBeInTheDocument();
+    const reasons = within(main().getByText('Health questions', { selector: 'dt' }).closest('dl') as HTMLElement);
     expect(reasons.getAllByRole('term').map((term) => term.textContent)).toEqual([
       'Health questions',
       'Home address',
@@ -86,13 +94,18 @@ describe('Save time at the clinic: everything on view', () => {
       'Reminders',
       'Race',
     ]);
+    expect(reasons.getByText(/^Daniel's address is used to bill their insurance/)).toBeInTheDocument();
   });
 
-  it('race offers "Prefer not to say"', async () => {
+  it('race allows several answers, "Prefer not to say" stands alone, and ethnicity is its own question', async () => {
     await toExtras();
-    const race = main().getByLabelText('Race (optional)');
-    expect(within(race).getByRole('option', { name: 'Prefer not to say' })).toBeInTheDocument();
-    await userEvent.selectOptions(race, 'Asian');
+    await tick('Asian');
+    await tick('White');
+    expect(main().getByRole('checkbox', { name: 'Asian' })).toBeChecked();
+    expect(main().getByRole('checkbox', { name: 'White' })).toBeChecked();
+    await tick('Prefer not to say');
+    expect(main().getByRole('checkbox', { name: 'Asian' })).not.toBeChecked();
+    await userEvent.click(main().getByRole('radio', { name: 'Not Hispanic or Latino' }));
     await press('Continue to sign');
     await atPath('/a/signup/sign');
     expect(head('Save time at the clinic')).toHaveTextContent('Race added');
@@ -106,7 +119,7 @@ describe('Save time at the clinic: phone and reminders', () => {
     expect(phone).toHaveAttribute('type', 'tel');
     await userEvent.type(phone, '313555');
     await press('Continue to sign');
-    expect(phone).toHaveAccessibleDescription(/Enter a 10-digit phone number, like \(313\) 555-0142\./);
+    expect(phone).toHaveAccessibleDescription(/Please enter a 10-digit phone number, for example \(313\) 555-0142\./);
     expect(phone).toHaveFocus();
     expect(path()).toBe('/a/signup/extras');
 
@@ -116,59 +129,34 @@ describe('Save time at the clinic: phone and reminders', () => {
     expect(head('Save time at the clinic')).toHaveTextContent('Phone added');
   });
 
-  it('email reminder: offers the confirmation email first, or a different one', async () => {
+  it('one reminder question: email to begin with, never text unless chosen', async () => {
     await toExtras();
-    expect(main().getByText('Would you like a reminder before the clinic? Choose email, text message, or both.')).toBeInTheDocument();
-    expect(
-      main().getByText('The sign-up confirmation is emailed whether or not you choose a reminder.'),
-    ).toBeInTheDocument();
-    // Nothing is asked until a reminder is chosen.
-    expect(main().queryByRole('radio')).not.toBeInTheDocument();
-
-    await tick('Remind me by email');
-    const to = within(main().getByRole('group', { name: 'Where to send the email reminder' }));
-    expect(to.getByRole('radio', { name: /^test@example\.com/ })).toBeChecked();
-    expect(to.getByRole('radio', { name: /^test@example\.com/ }).closest('label')).toHaveTextContent(
-      'The email given for the confirmation',
-    );
-    expect(main().queryByLabelText('Email for the reminder')).not.toBeInTheDocument();
-
-    await userEvent.click(to.getByRole('radio', { name: 'Use a different email' }));
-    const other = main().getByLabelText('Email for the reminder');
-    await waitFor(() => expect(other).toHaveFocus());
-    await userEvent.type(other, 'daniel@');
-    await press('Continue to sign');
-    expect(other).toHaveAccessibleDescription(/Enter the full email address, like name@example\.com\./);
-    expect(path()).toBe('/a/signup/extras');
-
-    // Going back to the email already given needs nothing more.
-    await userEvent.click(to.getByRole('radio', { name: /^test@example\.com/ }));
-    expect(main().queryByLabelText('Email for the reminder')).not.toBeInTheDocument();
-    await press('Continue to sign');
-    await atPath('/a/signup/sign');
-    expect(head('Save time at the clinic')).toHaveTextContent('Reminder added');
+    const group = within(main().getByRole('group', { name: 'How should we remind you about the visit?' }));
+    expect(group.getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
+      'Email',
+      'Text message',
+      'Text and email',
+      'No reminders',
+    ]);
+    expect(group.getByRole('radio', { name: 'Email' })).toBeChecked();
+    expect(main().getByText('Email reminders go to test@example.com.')).toBeInTheDocument();
+    expect(main().queryByText(/^By choosing text/)).not.toBeInTheDocument();
   });
 
-  it('text reminder: offers the phone number given earlier, or a different one', async () => {
+  it('a text reminder goes to the phone given earlier, with the text-message consent line', async () => {
     await toExtras();
-    await tick('Remind me by text message');
     // The helper gave a mobile number in "Your details".
-    const to = within(main().getByRole('group', { name: 'Where to send the text reminder' }));
-    expect(to.getByRole('radio', { name: /^\(313\) 555-0142/ })).toBeChecked();
-
-    // A phone number typed above takes its place.
-    await userEvent.type(main().getByLabelText('Phone number (optional)'), '(313) 555-0199');
-    expect(to.getByRole('radio', { name: /^\(313\) 555-0199/ })).toBeChecked();
-
-    await userEvent.click(to.getByRole('radio', { name: 'Use a different number' }));
-    await userEvent.type(main().getByLabelText('Mobile number for the reminder'), '(734) 555-0100');
-    // Both kinds can be chosen together.
-    await tick('Remind me by email');
+    await userEvent.click(main().getByRole('radio', { name: 'Text and email' }));
+    expect(
+      main().getByText(
+        'By choosing text, you agree to receive text messages from Cedar Lane Pharmacy about the vaccine visit at [facility name], sent to (313) 555-0142. Message and data rates may apply. Reply STOP to stop or HELP for help. Agreeing is not required to get vaccinated.',
+      ),
+    ).toBeInTheDocument();
     await press('Continue to sign');
     await atPath('/a/signup/sign');
   });
 
-  it('text reminder with no phone number yet: asks for one', async () => {
+  it('a text reminder with no phone number anywhere asks for one', async () => {
     await start('/a', 'Myself');
     await passPatientNotFound();
     await atPath('/a/signup/vaccines');
@@ -176,59 +164,59 @@ describe('Save time at the clinic: phone and reminders', () => {
     await atPath('/a/signup/insurance');
     await passInsurance();
     await atPath('/a/signup/extras');
-    expect(main().getByLabelText('Phone number (optional)')).toHaveAccessibleDescription(
-      'In case the pharmacy needs to reach you.',
-    );
-
-    await tick('Remind me by text message');
-    expect(main().queryByRole('radio')).not.toBeInTheDocument();
-    const phone = main().getByLabelText('Mobile number for the reminder');
+    await userEvent.click(main().getByRole('radio', { name: 'Text message' }));
     await press('Continue to sign');
-    expect(phone).toHaveAccessibleDescription(/Enter a 10-digit phone number/);
-    await userEvent.type(phone, '3135550123');
+    expect(main().getByText('Please enter a phone number above for text reminders.')).toBeInTheDocument();
+    expect(path()).toBe('/a/signup/extras');
+    await userEvent.type(main().getByLabelText('Phone number (optional)'), '3135550123');
     await press('Continue to sign');
     await atPath('/a/signup/sign');
   });
 });
 
 describe('Save time at the clinic: health questions', () => {
-  it('A: opens as its own view inside the panel, with 14 questions all set to No', async () => {
+  it('A: its own view; every question blank; only those for the vaccines picked', async () => {
     await toExtras('/a');
     await press('Answer health questions');
 
     expect(main().getByRole('heading', { name: 'Health questions' })).toHaveFocus();
-    expect(
-      main().getByText('All 14 start as No. Change any that should be Yes or Not sure, answering for Daniel.'),
-    ).toBeInTheDocument();
-    expect(main().getAllByRole('group', { name: /^Answer to question/ })).toHaveLength(14);
-    expect(main().getAllByRole('button', { name: 'No', pressed: true })).toHaveLength(14);
-    expect(main().getByText('1. Are you sick today?')).toBeInTheDocument();
-    // The rest of the section and the Continue / Skip buttons are not on this view.
-    expect(main().queryByRole('heading', { name: 'Reminders' })).not.toBeInTheDocument();
+    expect(main().getByText('Please answer each question. If you are not sure, choose "Not sure."')).toBeInTheDocument();
+    // "I'm not sure what Daniel needs": every question, worded about Daniel.
+    expect(main().getAllByRole('group', { name: /^\d+\. / })).toHaveLength(14);
+    expect(main().queryAllByRole('button', { pressed: true })).toHaveLength(0);
+    expect(main().getByText('1. Is Daniel sick today?')).toBeInTheDocument();
     expect(main().queryByRole('button', { name: 'Skip for now' })).not.toBeInTheDocument();
     expect(head('Save time at the clinic')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('counts the answers changed from No', async () => {
+  it('must answer each question; a "Yes" to an allergy opens a box for it', async () => {
     await toExtras('/a');
     await press('Answer health questions');
+    await press('Save answers');
+    expect(main().getAllByText(/^Please answer each question/).length).toBeGreaterThan(1);
+    expect(main().getByRole('heading', { name: 'Health questions' })).toBeInTheDocument();
+
+    await answerAll('No');
     await userEvent.click(answerTo(2).getByRole('button', { name: 'Yes' }));
-    await userEvent.click(answerTo(5).getByRole('button', { name: 'Not sure' }));
-    await userEvent.click(answerTo(9).getByRole('button', { name: 'Yes' }));
-    await userEvent.click(answerTo(9).getByRole('button', { name: 'No' }));
+    await userEvent.type(main().getByLabelText('What is the allergy to, and what happened?'), 'Penicillin, a rash');
+    await userEvent.click(answerTo(3).getByRole('button', { name: 'Yes' }));
+    expect(main().getByText('The pharmacist will talk with you about this before the vaccine.')).toBeInTheDocument();
     await press('Save answers');
 
-    expect(healthBlock()).toHaveTextContent('Saved: 2 of 14 changed from No');
+    expect(healthBlock()).toHaveTextContent(
+      'Saved. You answered Yes or Not sure to 2 questions. The pharmacist will go over them with you.',
+    );
     await press('Change answers');
     expect(answerTo(2).getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
-    expect(answerTo(5).getByRole('button', { name: 'Not sure' })).toHaveAttribute('aria-pressed', 'true');
+    expect(main().getByLabelText('What is the allergy to, and what happened?')).toHaveValue('Penicillin, a rash');
   });
 
-  it('saving without a change says all 14 are No', async () => {
+  it('saving with every answer No says so', async () => {
     await toExtras('/a');
     await press('Answer health questions');
+    await answerAll('No');
     await press('Save answers');
-    expect(healthBlock()).toHaveTextContent('Saved: all 14 are No');
+    expect(healthBlock()).toHaveTextContent('Saved. You answered No to every question.');
   });
 
   it('B: is its own step with its own heading, and Back discards the changes', async () => {
@@ -237,19 +225,16 @@ describe('Save time at the clinic: health questions', () => {
     await press('Answer health questions');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Health questions about Daniel' })).toHaveFocus();
-    // The step heading names the view, so the section does not repeat it.
-    expect(main().getAllByRole('heading')).toHaveLength(1);
     await userEvent.click(answerTo(1).getByRole('button', { name: 'Yes' }));
     await press('Back');
     expect(screen.getByRole('heading', { level: 1, name: 'Want to skip the clipboard?' })).toBeInTheDocument();
-    // Opened but not saved: still "Not started".
     expect(healthBlock()).toHaveTextContent('Not started');
     expect(path()).toBe('/b/extras');
   });
 });
 
 describe('Save time at the clinic: home address', () => {
-  it('suggests addresses from three characters, and works with the keyboard only', async () => {
+  it('suggests addresses from three characters, works with the keyboard only, and asks for a unit', async () => {
     await toExtras();
     const input = main().getByRole('combobox', { name: 'Start typing the address' });
 
@@ -269,28 +254,32 @@ describe('Save time at the clinic: home address', () => {
 
     expect(main().queryByRole('combobox', { name: 'Start typing the address' })).not.toBeInTheDocument();
     expect(main().getByText('1420 Maple Rd, Troy, MI 48084')).toBeInTheDocument();
+    await userEvent.type(main().getByLabelText('Apartment or unit (optional)'), 'Apt 4');
+    expect(main().getByText('1420 Maple Rd Apt 4, Troy, MI 48084')).toBeInTheDocument();
     await press('Continue to sign');
     await atPath('/a/signup/sign');
     expect(head('Save time at the clinic')).toHaveTextContent('Address added');
   });
 
-  it('"Type the address by hand" shows street, unit, city, state and ZIP', async () => {
+  it('typed by hand: a state list, and a 5-digit ZIP code', async () => {
     await toExtras();
     await press('Type the address by hand');
     await userEvent.type(main().getByLabelText('Street address'), '57 Birch Rd');
-    await userEvent.type(main().getByLabelText('Apartment or unit (optional)'), 'Apt 2');
     await userEvent.type(main().getByLabelText('City'), 'Dearborn');
-    await userEvent.type(main().getByLabelText('State'), 'mi');
-    await userEvent.type(main().getByLabelText('ZIP code'), '48124x');
-    expect(main().getByLabelText('State')).toHaveValue('MI');
-    expect(main().getByLabelText('ZIP code')).toHaveValue('48124');
-    await press('Search for the address instead');
-    expect(main().getByText('57 Birch Rd Apt 2, Dearborn, MI 48124')).toBeInTheDocument();
+    await userEvent.selectOptions(main().getByLabelText('State'), 'MI');
+    await userEvent.type(main().getByLabelText('ZIP code'), '4812x');
+    expect(main().getByLabelText('ZIP code')).toHaveValue('4812');
+    await press('Continue to sign');
+    expect(main().getByLabelText('ZIP code')).toHaveAccessibleDescription(described('Please enter a 5-digit ZIP code.'));
+    expect(main().getByLabelText('ZIP code')).toHaveFocus();
+    await userEvent.type(main().getByLabelText('ZIP code'), '4');
+    await press('Continue to sign');
+    await atPath('/a/signup/sign');
   });
 
   it('prefills from the record when there is one, still masked', async () => {
     await toExtras('/a', true);
-    expect(main().getByRole('heading', { name: "Maria's home address" })).toBeInTheDocument();
+    expect(main().getByRole('heading', { name: "Maria's home address (optional)" })).toBeInTheDocument();
     expect(
       main().getByText('On file at Cedar Lane Pharmacy: •••• Maple St, Ann Arbor, MI ••104'),
     ).toBeInTheDocument();
@@ -310,7 +299,9 @@ describe('Save time at the clinic: any street', () => {
 
     await userEvent.clear(input);
     await userEvent.type(input, 'somewhere');
-    expect(await main().findByText('No address found for that. You can type the address by hand.')).toBeInTheDocument();
+    expect(
+      await main().findByText('No matching address was found. Please select "Type the address by hand".'),
+    ).toBeInTheDocument();
     expect(main().queryByRole('listbox')).not.toBeInTheDocument();
   });
 });
@@ -338,10 +329,32 @@ describe('Save time at the clinic: continue or skip', () => {
     }
   });
 
-  it('keeps what was added, and never writes health answers, sex or race to the device', async () => {
+  it('when insurance will be billed, the home address is required and asked in Insurance instead', async () => {
+    await start('/a', 'Myself');
+    await passPatientNotFound();
+    await atPath('/a/signup/vaccines');
+    await passVaccines();
+    await atPath('/a/signup/insurance');
+    await userEvent.click(main().getByRole('radio', { name: "I'm not sure" }));
+    await press('Continue');
+    await atPath('/a/signup/extras');
+    expect(main().getByRole('heading', { name: 'Your home address (optional)' })).toBeInTheDocument();
+    // Back to Insurance: with insurance, the address becomes required, and moves there.
+    await userEvent.click(head('Insurance'));
+    await userEvent.click(main().getByRole('radio', { name: 'Yes' }));
+    expect(main().getByRole('heading', { name: 'Your home address' })).toBeInTheDocument();
+    expect(main().getByText('Required, because insurance will be billed.')).toBeInTheDocument();
+    await userEvent.click(head('Save time at the clinic'));
+    expect(main().queryByRole('heading', { name: /home address/ })).not.toBeInTheDocument();
+    // Section 4 now holds only optional answers.
+    expect(main().queryByText('Required, because insurance will be billed.')).not.toBeInTheDocument();
+  });
+
+  it('keeps what was added, and never writes health answers, sex, race or ethnicity to the device', async () => {
     const view = await start('/a', 'Myself');
     await typePatient(SEED_NEW_PATIENT);
-    await userEvent.selectOptions(main().getByLabelText('Sex'), 'Male');
+    await userEvent.selectOptions(main().getByLabelText(/^Sex/), 'Male');
+    await userEvent.click(main().getByRole('radio', { name: 'Yes, save them on this device' }));
     await main().findByText(/on file yet/);
     await press('Continue');
     await atPath('/a/signup/vaccines');
@@ -351,22 +364,22 @@ describe('Save time at the clinic: continue or skip', () => {
     await atPath('/a/signup/extras');
 
     await press('Answer health questions');
+    await answerAll('No');
     await userEvent.click(answerTo(3).getByRole('button', { name: 'Yes' }));
     await press('Save answers');
-    await userEvent.selectOptions(main().getByLabelText('Race (optional)'), 'White');
+    await tick('White');
+    await userEvent.click(main().getByRole('radio', { name: 'Not Hispanic or Latino' }));
     await userEvent.type(main().getByLabelText('Phone number (optional)'), '(313) 555-0199');
-    await tick('Remind me by text message');
+    await userEvent.click(main().getByRole('radio', { name: 'Text message' }));
     await press('Continue to sign');
     await atPath('/a/signup/sign');
 
-    expect(head('Save time at the clinic')).toHaveTextContent(
-      'Health questions answered · Phone added · Reminder added · Race added',
-    );
+    expect(head('Save time at the clinic')).toHaveTextContent('Health questions answered · Phone added · Race added');
     const stored = view.storage.getItem(STORAGE_KEY) ?? '';
     // The phone number and the reminder choice may be kept; the rest may not.
     expect(stored).toContain('(313) 555-0199');
-    expect(stored).toContain('"remindByText":true');
-    for (const secret of ['"sex"', '"race"', 'male', 'white', '"health"', '"answers"', '"yes"']) {
+    expect(stored).toContain('"reminder":"text"');
+    for (const secret of ['"sex"', '"race"', '"ethnicity"', 'male', 'white', 'hispanic', '"health"', '"answers"', '"yes"']) {
       expect(stored, `${secret} reached device memory`).not.toContain(secret);
     }
   });

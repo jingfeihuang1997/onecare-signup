@@ -1,3 +1,4 @@
+import { described } from '../test/described';
 import { render, screen } from '@testing-library/react';
 import { Field, SelectField } from './Field';
 
@@ -6,7 +7,7 @@ describe('Field', () => {
     render(<Field label="Medicare number" hint="The photo can fill this in." />);
     const input = screen.getByLabelText('Medicare number');
     expect(input).toHaveClass('oc-input');
-    expect(input).toHaveAccessibleDescription('The photo can fill this in.');
+    expect(input).toHaveAccessibleDescription(described('The photo can fill this in.'));
     expect(input).not.toHaveAttribute('aria-invalid');
   });
 
@@ -19,7 +20,7 @@ describe('Field', () => {
     const { container } = render(<Field label="Your email" error="Enter the full email address." />);
     const input = screen.getByLabelText('Your email');
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(input).toHaveAccessibleDescription('Enter the full email address.');
+    expect(input).toHaveAccessibleDescription(described('Enter the full email address.'));
     expect(container.querySelector('.oc-field')).toHaveClass('is-invalid');
     expect(container.querySelector('.oc-error svg')).toBeInTheDocument();
   });

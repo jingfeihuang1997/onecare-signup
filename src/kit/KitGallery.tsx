@@ -104,7 +104,6 @@ export function KitGallery({ themeName }: { themeName: string }) {
 
   const patientReasons = (
     <ReasonList
-      draft
       items={[
         { field: 'Name', reason: t('reason.patient.name') },
         { field: 'Preferred name', reason: t('reason.patient.preferredName') },
@@ -267,8 +266,8 @@ export function KitGallery({ themeName }: { themeName: string }) {
           value={firstName}
           onChange={(event) => setFirstName(event.target.value)}
         />
-        <Field label="Preferred name" optional placeholder="What should we call them?" autoComplete="off" />
-        <Field label="Medicare number" hint="The photo can fill this in." placeholder="1EG4-TE5-MK73" />
+        <Field label="Preferred name" optional hint="What should we call them?" autoComplete="off" />
+        <Field label="Medicare number" hint="For example: 1EG4-TE5-MK73. The photo can fill this in." />
         <Field label="Last 4 digits of Social Security number" short inputMode="numeric" />
         <Field
           label="Your email"

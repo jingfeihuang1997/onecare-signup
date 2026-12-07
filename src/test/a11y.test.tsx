@@ -86,8 +86,9 @@ describe.each([
       await atPath(at('vaccines'));
       const row = (name: string) => within(main().getByText(name).closest('.oc-vax') as HTMLElement);
       await userEvent.click(row('Influenza (flu)').getByRole('checkbox'));
-      if (helperPath) await userEvent.click(row('RSV').getByRole('checkbox'));
-      await userEvent.click(row('HPV').getByRole('checkbox'));
+      // Maria (72) sees RSV; HPV is only offered to Daniel (38).
+      if (helperPath) await userEvent.click(row('RSV for adults 50 and older').getByRole('checkbox'));
+      else await userEvent.click(row('HPV').getByRole('checkbox'));
       await expectClean('Vaccines, with a row open and reminders');
       await press('Continue');
 
@@ -102,16 +103,22 @@ describe.each([
       if (helperPath) await userEvent.click(main().getByRole('radio', { name: 'Medicare' }));
       await press('Continue');
       await expectClean('Insurance, typed in with errors');
-      await passInsurance();
+      // Maria's RSV adds the drug-plan question, which has its own "No": answer the first one.
+      await userEvent.click(main().getAllByRole('radio', { name: 'No' })[0] as HTMLElement);
+      await press('Continue');
 
       await atPath(at('extras'));
       await expectClean('Save time at the clinic');
-      await userEvent.click(main().getByRole('checkbox', { name: 'Remind me by email' }));
-      await userEvent.click(main().getByRole('checkbox', { name: 'Remind me by text message' }));
-      await expectClean('Save time at the clinic, with reminders');
-      await userEvent.click(main().getByRole('checkbox', { name: 'Remind me by text message' }));
+      await userEvent.click(main().getByRole('radio', { name: 'Text and email' }));
+      await expectClean('Save time at the clinic, with text reminders');
+      await userEvent.click(main().getByRole('radio', { name: 'Email' }));
       await press('Answer health questions');
       await expectClean('Health questions');
+      await press('Save answers');
+      await expectClean('Health questions, with errors');
+      for (const group of main().getAllByRole('group', { name: /^\d+\. / })) {
+        await userEvent.click(within(group).getByRole('button', { name: 'No' }));
+      }
       await press('Save answers');
       await press('Skip for now');
 
@@ -169,8 +176,8 @@ describe.each([
       expect(main().getByLabelText('Day')).toHaveFocus();
       await userEvent.keyboard('231988');
       await main().findByText(/on file yet/);
-      await tabTo(main().getByLabelText('Sex'));
-      await userEvent.selectOptions(main().getByLabelText('Sex'), 'Male');
+      await tabTo(main().getByLabelText(/^Sex/));
+      await userEvent.selectOptions(main().getByLabelText(/^Sex/), 'Male');
       await tabTo(main().getByLabelText('Email for the confirmation'));
       await userEvent.keyboard('daniel@example.com');
       await tabTo(main().getByRole('button', { name: 'Continue' }));
@@ -202,6 +209,8 @@ describe.each([
         await userEvent.keyboard(' ');
         expect(box).toBeChecked();
       }
+      await tabTo(main().getByLabelText('Type your full name to sign'));
+      await userEvent.keyboard('Daniel Brooks');
       await tabTo(main().getByRole('button', { name: submit }));
       await userEvent.keyboard('{Enter}');
       await atPath(`${option}/done`);
@@ -232,7 +241,7 @@ describe('focus is never left on nothing', () => {
     await atPath('/a/signup/helper');
     await passHelper();
     await atPath('/a/signup/vaccines');
-    const rsv = within(main().getByText('RSV').closest('.oc-vax') as HTMLElement);
+    const rsv = within(main().getByText('RSV for adults 50 and older').closest('.oc-vax') as HTMLElement);
     await userEvent.click(rsv.getByRole('checkbox'));
     await userEvent.click(rsv.getByRole('button', { name: 'Keep it' }));
     await waitFor(() => expect(rsv.getByRole('checkbox')).toHaveFocus());
@@ -257,6 +266,9 @@ describe('focus is never left on nothing', () => {
     await atPath('/a/signup/extras');
 
     await press('Answer health questions');
+    for (const group of main().getAllByRole('group', { name: /^\d+\. / })) {
+      await userEvent.click(within(group).getByRole('button', { name: 'No' }));
+    }
     await press('Save answers');
     await waitFor(() => expect(main().getByRole('button', { name: 'Change answers' })).toHaveFocus());
 
@@ -275,14 +287,15 @@ describe('focus is never left on nothing', () => {
 
   it('"Forget what is saved on this device" moves focus on, on Start and on Done', async () => {
     const first = await start('/a', 'Myself');
-    await typePatient(SEED_NEW_PATIENT);
+    await typePatient(SEED_NEW_PATIENT, true);
     first.unmount();
     renderAt('/a', first.storage);
-    await userEvent.click(await screen.findByRole('button', { name: 'Forget what is saved on this device' }));
+    await screen.findByRole('heading', { name: 'Welcome back' });
+    await userEvent.click(main().getByRole('button', { name: 'Forget what is saved on this device' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Who is this sign-up for?' })).toHaveFocus());
 
     await userEvent.click(screen.getByRole('button', { name: /^Myself/ }));
-    await passPatientNotFound();
+    await passPatientNotFound(undefined, true);
     await atPath('/a/signup/vaccines');
     await passVaccines();
     await atPath('/a/signup/insurance');
@@ -293,7 +306,7 @@ describe('focus is never left on nothing', () => {
     await passSign('Sign up');
     await atPath('/a/done');
     await press('Forget what is saved on this device');
-    await waitFor(() => expect(main().getByText('Nothing is saved on this device now.')).toHaveFocus());
+    await waitFor(() => expect(main().getByText('Your details have been removed from this device.')).toHaveFocus());
     expect(path()).toBe('/a/done');
   }, LONG);
 });

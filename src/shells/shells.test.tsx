@@ -14,6 +14,7 @@ import {
   renderAt,
   start,
 } from '../test/app';
+import { testConfig } from '../test/fixtures';
 
 describe('option A at /a', () => {
   it('shows six panels for "Someone else", with Patient open and focused', async () => {
@@ -23,7 +24,7 @@ describe('option A at /a', () => {
       expect.stringMatching(/^1Patient/),
       expect.stringMatching(/^2Your details/),
       expect.stringMatching(/^3Vaccines/),
-      expect.stringMatching(/^4Insurance and Medicare/),
+      expect.stringMatching(/^4Insurance/),
       expect.stringMatching(/^5Save time at the clinic/),
       expect.stringMatching(/^6Consent and signature/),
     ]);
@@ -40,7 +41,7 @@ describe('option A at /a', () => {
     const why = main().getByRole('button', { name: 'Why we ask' });
     expect(why).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(why);
-    expect(main().getByText(/locate their record at the pharmacy/)).toBeInTheDocument();
+    expect(main().getByText(/to locate their records and to bill their plan/)).toBeInTheDocument();
   });
 
   it('folds a finished panel into its summary, and reopens it from its head', async () => {
@@ -124,7 +125,7 @@ describe('option A at /a', () => {
 
   it('a refresh keeps the draft and lands on the same section', async () => {
     const first = await start('/a', 'Someone else');
-    await passPatientNotFound();
+    await passPatientNotFound(undefined, true);
     await atPath('/a/signup/helper');
     await passHelper();
     await atPath('/a/signup/vaccines');
@@ -140,8 +141,16 @@ describe('option A at /a', () => {
     // Sex is required but never stored on the device, so Patient has to be visited again.
     expect(head('Patient')).toHaveTextContent('Daniel Brooks');
     expect(head('Patient').closest('.oc-panel')).not.toHaveClass('is-done');
-    await userEvent.click(head('Patient'));
-    await userEvent.selectOptions(main().getByLabelText('Sex'), 'Male');
+    // Said inside the open panel, so it is not scrolled out of view, and marked in the list.
+    const notice = 'For your privacy, some answers were not saved. Please answer the marked sections again.';
+    expect(head('Vaccines').closest('.oc-panel')).toHaveTextContent(notice);
+    await userEvent.click(screen.getByRole('button', { name: 'Sections' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Jump to a section' }));
+    expect(sheet.getByRole('button', { name: 'Patient Please answer again' })).toBeInTheDocument();
+    // The row opens Patient.
+    await userEvent.click(sheet.getByRole('button', { name: /^Patient/ }));
+    expect(head('Patient')).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.selectOptions(main().getByLabelText(/^Sex/), 'Male');
     await press('Continue');
     await waitFor(() => expect(head('Patient').closest('.oc-panel')).toHaveClass('is-done'));
   });
@@ -154,6 +163,8 @@ describe('option A at /a', () => {
 
   it('a deep link to a section that is not on this path goes to the panels', async () => {
     const first = await start('/a', 'Myself');
+    await passPatientNotFound(undefined, true);
+    await atPath('/a/signup/vaccines');
     first.unmount();
     renderAt('/a/signup/helper', first.storage);
     expect(path()).toBe('/a/signup');
@@ -207,7 +218,7 @@ describe('option B at /b', () => {
 
     await press('Back');
     expect(path()).toBe('/b');
-    expect(screen.getByRole('heading', { name: /Who is it for\?$/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'First, who is the pass for?' })).toBeInTheDocument();
   });
 
   it('a stamp opens its step, and a step that is not finished stays marked as not done', async () => {
@@ -227,7 +238,7 @@ describe('option B at /b', () => {
 
   it('"Me" skips "And who are you?"', async () => {
     const first = await start('/b', 'Me');
-    await passPatientNotFound();
+    await passPatientNotFound(undefined, true);
     await atPath('/b/vaccines');
 
     await press('Back');
@@ -259,13 +270,15 @@ describe('option B at /b', () => {
 
   it('a refresh keeps the draft, and a deep link without one goes to Start', async () => {
     const first = await start('/b', "Someone I'm helping");
-    await passPatientNotFound();
+    await passPatientNotFound(undefined, true);
     await atPath('/b/helper');
     first.unmount();
 
     const second = renderAt('/b/helper', first.storage);
     expect(path()).toBe('/b/helper');
     expect(screen.getByRole('heading', { level: 1, name: 'And who are you?' })).toBeInTheDocument();
+    // Sex is never stored, so Patient lost an answer: B says so too.
+    expect(main().getByText(/^For your privacy, some answers were not saved\./)).toBeInTheDocument();
     second.unmount();
 
     renderAt('/b/insurance');
@@ -273,10 +286,21 @@ describe('option B at /b', () => {
   });
 });
 
+describe('after the clinic', () => {
+  it.each(['/a', '/b'] as const)('%s: Start says sign-up has closed instead of asking who it is for', async (option) => {
+    const config = { ...testConfig, now: () => new Date(2027, 0, 15, 12) };
+    renderAt(option, undefined, {}, config);
+    expect(
+      await screen.findByText('Sign-up for this clinic has closed. Please call Cedar Lane Pharmacy at [pharmacy phone] for other dates.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Myself|Me)\b/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('both options', () => {
   it('share one draft: a sign-up started in A continues in B', async () => {
     const first = await start('/a', 'Someone else');
-    await passPatientNotFound();
+    await passPatientNotFound(undefined, true);
     await atPath('/a/signup/helper');
     first.unmount();
     renderAt('/b/helper', first.storage);
